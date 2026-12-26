@@ -283,9 +283,23 @@ public final class DesktopSmoke {
             capture("quantum-wide");
             press("Settle sampled batch", "Command Centre");
             expect("Batch 1 settled");
-            press("Benchmark Laboratory", "Run benchmark");
+            press("Benchmark Laboratory");
+            fx(
+                    () -> {
+                        find("Run benchmark").fire();
+                        find("Cancel").fire();
+                    });
+            expect("Experiment matrix");
+            press("Run benchmark");
             expect("Processing rate");
             capture("benchmark");
+            press("Timings");
+            expect("Solver wall time");
+            capture("timings");
+            press("Index study");
+            fx(() -> ((ComboBox<?>) scene.lookup("#statistic")).getSelectionModel().select(3));
+            expect("16384");
+            capture("indices");
             press("Command Centre", "Reset");
             expect("8 synthetic transfers queued");
         } finally {
