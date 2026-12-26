@@ -80,13 +80,18 @@ public final class Ledger {
     }
 
     private String error(Transfer t) {
-        var sender = accounts.get(t.from());
-        var receiver = accounts.get(t.to());
+        return error(t.from(), t.to(), t.cents());
+    }
+
+    public String error(String from, String to, long cents) {
+        if (from == null || to == null) return "Select both accounts";
+        var sender = accounts.get(from);
+        var receiver = accounts.get(to);
         if (sender == null || receiver == null) return "Unknown account";
-        if (sender == receiver) return "Self transfer";
-        if (t.cents() <= 0) return "Non-positive amount";
-        if (sender.balance < t.cents()) return "Insufficient balance";
-        if (Long.MAX_VALUE - receiver.balance < t.cents()) return "Receiver overflow";
+        if (sender == receiver) return "Choose two different accounts";
+        if (cents <= 0) return "Enter a positive amount";
+        if (sender.balance < cents) return "Insufficient balance";
+        if (Long.MAX_VALUE - receiver.balance < cents) return "Receiver overflow";
         return "";
     }
 

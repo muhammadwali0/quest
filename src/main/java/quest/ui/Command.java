@@ -40,7 +40,6 @@ final class Command {
         return button;
     }
 
-
     Node view() {
         var graph = session.ledger.graph();
         var queue = session.ledger.incoming();
@@ -62,11 +61,8 @@ final class Command {
 
     private HBox controls(Graph graph, int incoming) {
         return row(
-                action(
-                        "+  Generate",
-                        "secondary",
-                        graph.size() + incoming == Graph.LIMIT,
-                        session::generate),
+                button("New transfer", "secondary", this::compose),
+                action("+  Generate", "secondary", session.room() == 0, session::generate),
                 action("Review one", "secondary", incoming == 0, () -> session.process(1)),
                 action("Process queue", "primary", incoming == 0, () -> session.process(incoming)),
                 action(
@@ -75,7 +71,6 @@ final class Command {
                         graph.size() == 0,
                         () -> session.settle(graph, Schedulers.greedy(graph).mask())),
                 spring(),
-                label(session.event, "cyan"),
                 action(
                         "Reset",
                         "quiet",
@@ -85,6 +80,95 @@ final class Command {
                             visible.clear();
                             session.reset();
                         }));
+    }
+
+    private ComboBox<String> account(String title, int index) {
+        var box = new ComboBox<String>();
+        for (int i = 0; i < Workload.ACCOUNTS; i++) box.getItems().add(Workload.name(i));
+        box.getSelectionModel().select(index);
+        box.setMaxWidth(Double.MAX_VALUE);
+        box.setAccessibleText(title);
+        box.setId(title.toLowerCase(Locale.ROOT));
+        return box;
+    }
+
+    private void compose() {
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(body.getScene().getWindow());
+        dialog.setTitle("QUEST   /   New transfer");
+        var pane = dialog.getDialogPane();
+        pane.getStylesheets().addAll(body.getScene().getStylesheets());
+        var from = account("Sender", 0);
+        var to = account("Receiver", 1);
+        var amount = new TextField("25.50");
+        amount.setId("amount");
+        amount.setAccessibleText("Amount in synthetic units");
+        var priority = new TextField("5");
+        priority.setId("priority");
+        priority.setAccessibleText("Priority from 1 to 100");
+        var fields =
+                new VBox(
+                        14,
+                        columns(
+                                new VBox(6, label("Sender", "muted"), from),
+                                new VBox(6, label("Receiver", "muted"), to)),
+                        columns(
+                                new VBox(6, label("Amount", "muted"), amount),
+                                new VBox(6, label("Priority   /   1–100", "muted"), priority)));
+        var preset = new CheckBox("Replace session with greedy example");
+        preset.setId("preset");
+        fields.disableProperty().bind(preset.selectedProperty());
+        var message = label("", "amber");
+        Runnable balance =
+                () ->
+                        message.setText(
+                                preset.isSelected()
+                                        ? "Balances and history will reset"
+                                        : "Available   "
+                                                + money(session.ledger.balance(from.getValue())));
+        balance.run();
+        from.setOnAction(e -> balance.run());
+        pane.setContent(
+                panel(
+                        heading("New transfer", "Synthetic units"),
+                        fields,
+                        new Separator(),
+                        preset,
+                        label(
+                                "A priority 9 transfer blocks two compatible transfers of 6 each.",
+                                "muted"),
+                        message));
+        var send = new ButtonType("Queue transfer", ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().addAll(ButtonType.CANCEL, send);
+        var submit = (Button) pane.lookupButton(send);
+        submit.getStyleClass().add("primary");
+        preset.setOnAction(
+                e -> {
+                    submit.setText(preset.isSelected() ? "Start example" : "Queue transfer");
+                    balance.run();
+                });
+        submit.addEventFilter(
+                javafx.event.ActionEvent.ACTION,
+                e -> {
+                    try {
+                        if (preset.isSelected()) {
+                            session.counterexample();
+                            visible.clear();
+                            selected = 1;
+                        } else
+                            selected =
+                                    session.submit(
+                                            from.getValue(),
+                                            to.getValue(),
+                                            amount.getText().strip(),
+                                            priority.getText().strip());
+                        view();
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        e.consume();
+                        message.setText(ex.getMessage());
+                    }
+                });
+        dialog.show();
     }
 
     private HBox metrics(Graph graph, int incoming) {
@@ -156,7 +240,13 @@ final class Command {
                 reveal(entry);
             }
         }
-        var stream = panel(heading("Transfer stream", "Live + recent 12"), table);
+        var stream =
+                panel(
+                        row(
+                                label("Transfer stream", "heading"),
+                                spring(),
+                                label(session.event, "cyan")),
+                        table);
         stream.setPrefWidth(640);
         return stream;
     }
