@@ -121,7 +121,7 @@ final class Playground {
                         }),
                 spring(),
                 status);
-        body.getChildren().setAll(setup, panel(edit, new StackPane(wires()), actions));
+        body.getChildren().setAll(setup, panel(edit, wires().frame(), actions));
         body.getChildren().add(label("Click an input bit to flip it. Gates run left to right. q0 is the"
                         + " rightmost bit. Sampling repeats preparation without"
                         + " collapse.",
@@ -132,7 +132,7 @@ final class Playground {
                                                          "Σ |α|²  %.9f    /    %,d shots",
                                                          state.normSquared(),
                                                          shots)),
-                    new StackPane(histogram())));
+                    histogram().frame()));
     }
 
     private int y(int q) {

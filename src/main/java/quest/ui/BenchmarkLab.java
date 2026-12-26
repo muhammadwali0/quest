@@ -83,9 +83,9 @@ final class BenchmarkLab {
     }
 
     private void overview() {
-        var speed = panel(heading("Processing rate", "Requests / s"), new StackPane(rates()));
+        var speed = panel(heading("Processing rate", "Requests / s"), rates().frame());
         var quality =
-                panel(heading("Approximation ratio", "Greedy   /   mean QAOA"), new StackPane(ratios()));
+                panel(heading("Approximation ratio", "Greedy   /   mean QAOA"), ratios().frame());
         var scores = panel(
                 heading("Simulated QAOA",
                         String.format(

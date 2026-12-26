@@ -122,7 +122,7 @@ final class Network {
                     names(states.get(frame))));
             var plot = new Plot(550, 424);
             drawGraph(plot);
-            diagram.getChildren().setAll(plot);
+            diagram.getChildren().setAll(plot.frame());
         });
     }
 
@@ -212,7 +212,7 @@ final class Network {
         var controls = controls();
         var plot = new Plot(550, 424);
         int edges = drawGraph(plot);
-        diagram.getChildren().setAll(plot);
+        diagram.getChildren().setAll(plot.frame());
         var right = new VBox(16, route, inspector(), summary());
         right.setPrefWidth(340);
         var left = panel(heading("Account locks", graph.size() + " transfers   /   " + edges + " edges"),

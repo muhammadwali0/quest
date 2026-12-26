@@ -82,7 +82,7 @@ final class Explorer {
         controls.getChildren().addAll(spring(), label(COST[tab], "muted"));
         action.setText("Ready");
         result.setText("Choose an operation to record its steps");
-        display.getChildren().setAll(draw(-1));
+        display.getChildren().setAll(draw(-1).frame());
         body.getChildren().setAll(tabs,
                 panel(controls, row(action, spring(), result), display),
                 label("Isolated examples   /   integer keys 1–999   /   graph traversal"
@@ -95,7 +95,7 @@ final class Explorer {
         playback.clear();
         frames.clear();
         path.clear();
-        String outcome;
+        String outcome, end = "No change";
         try {
             outcome = switch (op) {
                 case "Dequeue" -> queue.size() == 0 ? "Queue empty" : "Head removed   " + queue.dequeue();
@@ -110,18 +110,19 @@ final class Explorer {
                 }
                 default -> update(op, Integer.parseInt(input.getText().strip()));
             };
+            if (!frames.isEmpty()) end = op + " complete";
         } catch (NumberFormatException ex) {
             outcome = "Enter an integer from 1 to 999";
         } catch (IllegalArgumentException | IllegalStateException ex) {
             outcome = ex.getMessage();
         }
         result.setText(outcome);
-        capture(frames.isEmpty() ? "No change" : op + " complete", -1);
+        capture(end, -1);
         if (!body.getChildren().contains(playback)) body.getChildren().set(2, playback);
         playback.start(frames.size(), i -> {
             var frame = frames.get(i);
             action.setText(frame.title);
-            display.getChildren().setAll(frame.drawing);
+            display.getChildren().setAll(frame.drawing.frame());
             reveal(frame.drawing);
         });
     }
