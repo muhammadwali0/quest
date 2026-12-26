@@ -35,6 +35,12 @@ public final class Quest extends Application {
                 "Command Centre",
                 "M2 2 H9 V9 H2 Z M13 2 H20 V9 H13 Z M2 13 H9 V20 H2 Z M13 13 H20 V20 H13 Z",
                 command::view);
+        var explorer = new Explorer();
+        page(
+                "Structure Explorer",
+                "M8 1 H14 V7 H8 Z M11 7 V12 H4 V15 M11 12 H18 V15 M1 15 H7 V21 H1 Z M15 15 H21 V21"
+                    + " H15 Z",
+                explorer::view);
         var brand = row(logo(), label("QUEST", "brand"));
         brand.setPadding(new Insets(4, 8, 34, 8));
         var space = new Region();
