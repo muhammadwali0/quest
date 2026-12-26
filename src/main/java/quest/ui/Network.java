@@ -15,6 +15,9 @@ import java.util.*;
 final class Network {
     private final Session session;
     private final VBox body = new VBox(16);
+    private final Playback playback = new Playback();
+    private final StackPane diagram = new StackPane();
+    private final Label route = wrapped("");
     private Graph graph;
     private Schedulers.Result greedy, exact;
     private boolean previous;
@@ -24,6 +27,7 @@ final class Network {
 
     Network(Session session) {
         this.session = session;
+        route.setPrefWidth(300);
     }
 
     Node view() {
@@ -59,7 +63,6 @@ final class Network {
         greedy = Schedulers.greedy(graph);
         exact = null;
         focus = 0;
-        traversal = List.of();
         mask = previous ? session.lastMask : greedy.mask();
         algorithm = previous ? "Settled" : "Greedy";
         draw();
@@ -67,86 +70,96 @@ final class Network {
     }
 
     private HBox controls() {
-        var controls = row();
-        if (!previous) {
-            controls.getChildren()
-                    .addAll(
-                            button(
-                                    "Greedy",
-                                    algorithm.equals("Greedy") ? "primary" : "secondary",
-                                    () -> {
-                                        mask = greedy.mask();
-                                        algorithm = "Greedy";
-                                        draw();
-                                    }),
-                            button(
-                                    "Exact",
-                                    algorithm.equals("Exact") ? "primary" : "secondary",
-                                    () -> {
-                                        var snapshot = graph;
-                                        Job.start(
-                                                controls,
-                                                1,
-                                                progress -> Schedulers.exact(snapshot),
-                                                result -> {
-                                                    if (snapshot == graph && !previous) {
-                                                        exact = result;
-                                                        mask = result.mask();
-                                                        algorithm = "Exact";
-                                                        draw();
-                                                    }
-                                                },
-                                                this::draw);
-                                    }));
+        var bar = row();
+        var items = bar.getChildren();
+        if (previous) items.add(button("Live queue", "secondary", () -> switchGraph(false)));
+        else {
+            items.add(
+                    button(
+                            "Greedy",
+                            algorithm.equals("Greedy") ? "primary" : "secondary",
+                            () -> choose("Greedy", greedy)));
+            items.add(
+                    button(
+                            "Exact",
+                            algorithm.equals("Exact") ? "primary" : "secondary",
+                            () -> solve(bar)));
             if (session.previous != null)
-                controls.getChildren()
-                        .add(
-                                button(
-                                        "Last batch",
-                                        "quiet",
-                                        () -> {
-                                            previous = true;
-                                            load();
-                                        }));
-        } else
-            controls.getChildren()
-                    .add(
-                            button(
-                                    "Live queue",
-                                    "secondary",
-                                    () -> {
-                                        previous = false;
-                                        load();
-                                    }));
-        controls.getChildren()
-                .addAll(
-                        spring(),
-                        button(
-                                "BFS",
-                                "secondary",
-                                () -> {
-                                    traversal = graph.bfs(focus);
-                                    draw();
-                                }),
-                        button(
-                                "DFS",
-                                "secondary",
-                                () -> {
-                                    traversal = graph.dfs(focus);
-                                    draw();
-                                }));
+                items.add(button("Last batch", "quiet", () -> switchGraph(true)));
+        }
+        items.addAll(
+                spring(),
+                button("BFS", "secondary", () -> traverse(false)),
+                button("DFS", "secondary", () -> traverse(true)));
         if (!previous)
-            controls.getChildren()
-                    .add(
-                            button(
-                                    "Settle selection",
-                                    "primary",
-                                    () -> {
-                                        session.settle(graph, mask);
-                                        previous = true;
-                                        load();
-                                    }));
-        return controls;
+            items.add(
+                    button(
+                            "Settle selection",
+                            "primary",
+                            () -> {
+                                session.settle(graph, mask);
+                                switchGraph(true);
+                            }));
+        return bar;
+    }
+
+    private void switchGraph(boolean past) {
+        previous = past;
+        load();
+    }
+
+    private void choose(String name, Schedulers.Result result) {
+        mask = result.mask();
+        algorithm = name;
+        draw();
+    }
+
+    private void solve(HBox bar) {
+        var snapshot = graph;
+        playback.clear();
+        playback.setDisable(true);
+        diagram.setDisable(true);
+        Job.start(
+                bar,
+                1,
+                progress -> Schedulers.exact(snapshot),
+                result -> {
+                    if (snapshot != session.ledger.graph()) {
+                        view();
+                        return;
+                    }
+                    exact = result;
+                    choose("Exact", result);
+                },
+                this::draw);
+    }
+
+    private String names(List<Integer> indices) {
+        return indices.isEmpty() ? "—" : ids(indices.stream().map(graph::vertex).toList());
+    }
+
+    private void traverse(boolean depthFirst) {
+        var states = new ArrayList<List<Integer>>();
+        var order = depthFirst ? graph.dfs(focus, states::add) : graph.bfs(focus, states::add);
+        if (!body.getChildren().contains(playback)) body.getChildren().add(1, playback);
+        playback.start(
+                order.size(),
+                frame -> {
+                    traversal = order.subList(0, frame + 1);
+                    route.setText(
+                            (depthFirst ? "DFS" : "BFS")
+                                    + "    /    current T"
+                                    + graph.vertex(order.get(frame)).id()
+                                    + "\nVisited    "
+                                    + names(traversal)
+                                    + "\n"
+                                    + (depthFirst ? "Call path" : "Queue")
+                                    + "    "
+                                    + names(states.get(frame)));
+                    var plot = new Plot(550, 424);
+                    drawGraph(plot);
+                    diagram.getChildren().setAll(plot);
+                });
     }
 
     private int drawGraph(Plot plot) {
@@ -182,7 +195,7 @@ final class Network {
             node.getStyleClass().add(chosen ? previous ? "completed" : "chosen" : "deferred");
             node.setTooltip(new Tooltip(t.from() + " → " + t.to() + "   /   P" + t.priority()));
             plot.getChildren().add(node);
-            if (i == focus) {
+            if (i == (traversal.isEmpty() ? focus : traversal.getLast())) {
                 var ring = new Circle(x(i), y(i), 29, javafx.scene.paint.Color.TRANSPARENT);
                 ring.setStroke(AMBER);
                 ring.setMouseTransparent(true);
@@ -255,17 +268,22 @@ final class Network {
     }
 
     private void draw() {
+        playback.clear();
+        playback.setDisable(false);
+        diagram.setDisable(false);
+        traversal = List.of();
         var controls = controls();
         var plot = new Plot(550, 424);
         int edges = drawGraph(plot);
-        var right = new VBox(16, inspector(), summary());
+        diagram.getChildren().setAll(plot);
+        var right = new VBox(16, route, inspector(), summary());
         right.setPrefWidth(340);
         var left =
                 panel(
                         heading(
                                 "Account locks",
                                 graph.size() + " transfers   /   " + edges + " edges"),
-                        new StackPane(plot),
+                        diagram,
                         row(
                                 label(
                                         previous ? "● Completed" : "● Selected",
@@ -273,20 +291,8 @@ final class Network {
                                 label(previous ? "○ Outside batch" : "○ Deferred", "muted"),
                                 label("● Risk ≥ 50%   /   Incident edge", "amber")));
         left.setPrefWidth(610);
-        body.getChildren()
-                .setAll(
-                        controls,
-                        columns(left, right),
-                        wrapped(
-                                traversal.isEmpty()
-                                        ? "Select a transfer, then traverse its connected"
-                                                + " component."
-                                        : "Visit order    "
-                                                + traversal.stream()
-                                                        .map(i -> "T" + graph.vertex(i).id())
-                                                        .collect(
-                                                                java.util.stream.Collectors.joining(
-                                                                        " → "))));
+        route.setText("Select a transfer, then traverse its connected component.");
+        body.getChildren().setAll(controls, columns(left, right));
         reveal(plot);
     }
 

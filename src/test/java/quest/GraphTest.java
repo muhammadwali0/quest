@@ -40,6 +40,25 @@ class GraphTest {
     }
 
     @Test
+    void replayUsesTheRealFrontierAndRecursivePath() {
+        var g =
+                new Graph(
+                        List.of(
+                                tx(1, "A", "B", 1),
+                                tx(2, "B", "C", 1),
+                                tx(3, "A", "D", 1),
+                                tx(4, "C", "E", 1)));
+        var steps = new ArrayList<List<Integer>>();
+        assertEquals(g.bfs(0), g.bfs(0, steps::add));
+        assertEquals(List.of(List.of(1, 2), List.of(2, 3), List.of(3), List.of()), steps);
+        assertThrows(UnsupportedOperationException.class, () -> steps.getFirst().clear());
+        steps.clear();
+        assertEquals(g.dfs(0), g.dfs(0, steps::add));
+        assertEquals(List.of(List.of(0), List.of(0, 1), List.of(0, 1, 3), List.of(0, 2)), steps);
+        assertThrows(IndexOutOfBoundsException.class, () -> g.dfs(4, steps::add));
+    }
+
+    @Test
     void limits() {
         var t = tx(1, "A", "B", 1);
         assertThrows(IllegalArgumentException.class, () -> new Graph(List.of(t, t)));
