@@ -62,7 +62,7 @@ public final class DesktopSmoke {
     }
 
     private static void capture(String name) throws Exception {
-        Thread.sleep(400);
+        Thread.sleep(900);
         var file = Path.of("target", "screens", name + ".png");
         Files.createDirectories(file.getParent());
         var capture =
@@ -109,7 +109,9 @@ public final class DesktopSmoke {
                         window.setWidth(1366);
                         window.setHeight(768);
                     });
-            press("Process queue");
+            press("Review one");
+            expect("1 reviewed");
+            press("Reset", "Process queue");
             expect("1 flagged");
             capture("command");
             press("Structure Explorer", "Insert", "Search", "Delete");

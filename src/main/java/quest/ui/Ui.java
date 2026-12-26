@@ -89,7 +89,7 @@ final class Ui {
     }
 
     static String money(long cents) {
-        return String.format(Locale.ROOT, "%,.2f", cents / 100.0);
+        return String.format(Locale.ROOT, "%,.2f", java.math.BigDecimal.valueOf(cents, 2));
     }
 
     static String pct(double value) {
