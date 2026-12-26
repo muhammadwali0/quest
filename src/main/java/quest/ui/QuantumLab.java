@@ -15,34 +15,30 @@ import java.util.function.*;
 final class QuantumLab {
     private final Playground playground = new Playground();
     private final VBox modes = new VBox(12);
-    private boolean editing;
+    private int mode;
 
     Node page() {
-        var tabs = row(mode("Settlement Optimisation", false), mode("Circuit Playground", true));
-        modes.getChildren().setAll(tabs, editing ? playground.view() : view());
+        var tabs = tabs(mode, this::selectMode, "Settlement Optimisation", "Circuit Playground");
+        modes.getChildren().setAll(tabs, mode == 0 ? view() : playground.view());
         return modes;
     }
 
-    private Button mode(String title, boolean editor) {
-        return button(
-                title,
-                editing == editor ? "primary" : "quiet",
-                () -> {
-                    Job.cancel();
-                    editing = editor;
-                    page();
-                });
+    private void selectMode(int selected) {
+        if (mode == selected) return;
+        Job.cancel();
+        mode = selected;
+        page();
     }
 
     private record Comparison(
-            Schedulers.Result greedy, Schedulers.Result exact, Qaoa.Result quantum) {}
+            Schedulers.Result greedy, Schedulers.Result exact, Qaoa.Result quantum, int seed) {}
 
     private final VBox body = new VBox(15);
     private final Session session;
     private final ComboBox<Integer> size = new ComboBox<>();
-    private final ComboBox<Integer> depth = choice(2, 1, 2, 3, 4),
-            shots = choice(512, 128, 512, 2048, 8192);
-    private final ComboBox<Integer> seed = choice(27, 27, 51, 91, 2026);
+    private final ComboBox<Integer> depth = numbers("depth", 2, 1, 2, 3, 4),
+            shots = numbers("shots", 512, 128, 512, 2048, 8192);
+    private final ComboBox<Integer> seed = numbers("seed", 27, 27, 51, 91, 2026);
     private Graph snapshot, problem;
     private Comparison result;
     private int inspected;
@@ -51,9 +47,11 @@ final class QuantumLab {
     QuantumLab(Session session) {
         this.session = session;
         size.setId("qubits");
-        depth.setId("depth");
-        shots.setId("shots");
-        seed.setId("seed");
+        size.setAccessibleText("Qubits");
+        hint(size, "Use the first n pending transfers in queue order");
+        hint(depth, "Number of cost and mixer layers");
+        hint(shots, "Repeated samples of the optimised state");
+        hint(seed, "Seed for angle search and measurement sampling");
         for (var input : List.of(size, depth, shots, seed))
             input.valueProperty()
                     .addListener(
@@ -63,13 +61,6 @@ final class QuantumLab {
                                     view();
                                 }
                             });
-    }
-
-    private ComboBox<Integer> choice(int initial, Integer... values) {
-        var box = new ComboBox<Integer>();
-        box.getItems().addAll(values);
-        box.setValue(initial);
-        return box;
     }
 
     Node view() {
@@ -84,25 +75,12 @@ final class QuantumLab {
             updating = false;
         }
         if (current.size() == 0) {
-            var incoming = session.ledger.incoming();
             body.getChildren()
                     .setAll(
-                            panel(
-                                    heading("Quantum circuit simulator", "Local state vector"),
-                                    label(
-                                            "Use pending transfers as qubits. Each measured bit"
-                                                    + " selects one transfer.",
-                                            "muted"),
-                                    button(
-                                            incoming.isEmpty()
-                                                    ? "Generate transfers"
-                                                    : "Process queue",
-                                            "primary",
-                                            () -> {
-                                                if (incoming.isEmpty()) session.generate();
-                                                else session.process(incoming.size());
-                                                view();
-                                            })));
+                            noPending(
+                                    session,
+                                    "Review transfers to map them to qubits.",
+                                    this::view));
             return body;
         }
         problem = new Graph(snapshot.vertices().subList(0, size.getValue()));
@@ -156,12 +134,9 @@ final class QuantumLab {
         return inputs;
     }
 
-    private int runSeed;
-
     private void run(HBox controls) {
         int p = depth.getValue(), count = shots.getValue();
         int randomSeed = seed.getValue();
-        runSeed = randomSeed;
         var input = problem;
         result = null;
         body.getChildren().setAll(controls);
@@ -172,15 +147,14 @@ final class QuantumLab {
                         new Comparison(
                                 Schedulers.greedy(input),
                                 Schedulers.exact(input),
-                                new Qaoa(input).run(p, count, randomSeed, progress)),
+                                new Qaoa(input).run(p, count, randomSeed, progress),
+                                randomSeed),
                 comparison -> {
                     result = comparison;
                     inspected = result.quantum.candidate().orElse(0);
                     view();
                 },
-                () -> {
-                    view();
-                });
+                this::view);
     }
 
     private void render() {
@@ -195,12 +169,9 @@ final class QuantumLab {
                 panel(
                         heading(
                                 "Executed circuit",
-                                "n "
-                                        + n
-                                        + "   /   p "
-                                        + q.layers().size()
-                                        + "   /   seed "
-                                        + runSeed),
+                                String.format(
+                                        "n %d   /   p %d   /   %d shots   /   seed %d",
+                                        n, q.layers().size(), q.shots(), result.seed)),
                         new StackPane(Circuits.wires(problem, q)),
                         label(
                                 "H   Hadamard      C   diagonal cost      RX   mixer      M  "
@@ -272,8 +243,7 @@ final class QuantumLab {
                                         + "    ·    optimal probability "
                                         + pct(q.optimalMass(e.objective()))),
                         label(
-                                "Greedy and exact return valid batches deterministically. All"
-                                        + " circuit timings are for simulation.",
+                                "Simulator time excludes cost setup. Benchmark timings include it.",
                                 "muted"));
         if (q.candidate().orElse(0) > 0)
             compare.getChildren()
@@ -312,9 +282,7 @@ final class QuantumLab {
                         String.format(Locale.ROOT, "α  %.5f %+.5fi", b.real(), b.imaginary()),
                         "violet"),
                 label("P  " + pct(b.probability()) + "    /    " + b.count() + " shots", "cyan"),
-                label(
-                        "Cost  " + b.cost() + "    /    penalty " + new Cost(problem).penalty(),
-                        "mono"),
+                label("Cost  " + b.cost() + "    /    penalty " + Cost.penaltyFor(problem), "mono"),
                 wrapped(
                         b.feasible()
                                 ? b.mask() == 0 ? "Empty batch" : ids(problem.batch(b.mask()))

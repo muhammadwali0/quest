@@ -3,10 +3,12 @@ package quest.ui;
 import static quest.ui.Ui.*;
 
 import javafx.application.Application;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.scene.*;
 import javafx.scene.control.*;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
@@ -58,7 +60,8 @@ public final class Quest extends Application {
                 "Benchmark Laboratory",
                 "M2 1 V20 H21 M6 16 V10 M12 16 V4 M18 16 V8",
                 benchmarks::view);
-        var brand = row(logo(), label("QUEST", "brand"));
+        var name = label("QUEST", "brand");
+        var brand = row(logo(), name);
         brand.setPadding(new Insets(4, 8, 34, 8));
         var space = new Region();
         VBox.setVgrow(space, Priority.ALWAYS);
@@ -72,15 +75,32 @@ public final class Quest extends Application {
                         label("   ●   Local simulation", "cyan"),
                         label("   JDK 27    /    v1.0.0", "muted"));
         rail.getStyleClass().add("rail");
-        rail.setMinWidth(224);
-        rail.setPrefWidth(224);
+        rail.setMinWidth(Region.USE_PREF_SIZE);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setFocusTraversable(false);
+        scroll.setPannable(false);
         var root = new BorderPane(scroll, null, null, null, rail);
         var scene = new Scene(root, 1320, 760);
         scene.getStylesheets()
                 .add(Objects.requireNonNull(getClass().getResource("/quest.css")).toExternalForm());
+        var narrow = scene.widthProperty().lessThan(1280);
+        rail.prefWidthProperty().bind(Bindings.when(narrow).then(68).otherwise(224));
+        name.visibleProperty().bind(narrow.not());
+        name.managedProperty().bind(name.visibleProperty());
+        for (var child : rail.getChildren())
+            if (child instanceof Label) child.visibleProperty().bind(narrow.not());
+        int number = 1;
+        for (var node : navigation.getChildren()) {
+            var nav = (Button) node;
+            String shortcut = "Ctrl+" + number++;
+            hint(nav, nav.getText() + "    /    " + shortcut);
+            nav.contentDisplayProperty()
+                    .bind(
+                            Bindings.when(narrow)
+                                    .then(ContentDisplay.GRAPHIC_ONLY)
+                                    .otherwise(ContentDisplay.LEFT));
+            scene.getAccelerators().put(KeyCombination.keyCombination(shortcut), nav::fire);
+        }
         stage.setScene(scene);
         stage.setTitle("QUEST  /  Settlement engine");
         stage.setMinWidth(1024);
@@ -113,8 +133,9 @@ public final class Quest extends Application {
                                             "eyebrow"));
                     var body = new VBox(19, header, content.get());
                     body.setPadding(new Insets(25, 28, 30, 28));
-                    body.setMinWidth(1040);
+                    body.setMinWidth(990);
                     scroll.setContent(body);
+                    scroll.setHvalue(0);
                     scroll.setVvalue(0);
                     reveal(body);
                 });

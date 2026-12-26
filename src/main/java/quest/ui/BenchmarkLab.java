@@ -13,20 +13,16 @@ import java.util.*;
 
 final class BenchmarkLab {
     private final VBox body = new VBox(16);
-    private final ComboBox<Integer> repeats = new ComboBox<>(), seed = new ComboBox<>();
+    private final ComboBox<Integer> repeats = numbers("Measured runs", 5, 1, 3, 5, 7, 9, 15),
+            seed = numbers("Base seed", 27, 27, 51, 91, 2026);
     private final ComboBox<String> statistic = new ComboBox<>();
     private List<Row> rows = List.of();
     private List<Lookup> lookups = List.of();
     private int trials, runSeed;
-    private String page = "Overview";
+    private int page;
 
     BenchmarkLab() {
-        repeats.getItems().addAll(1, 3, 5, 7, 9, 15);
-        repeats.setValue(5);
-        repeats.setAccessibleText("Measured runs");
-        seed.getItems().addAll(27, 51, 91, 2026);
-        seed.setValue(27);
-        seed.setAccessibleText("Base seed");
+
         statistic.getItems().addAll("Median", "Minimum", "Maximum", "Standard deviation");
         statistic.setValue("Median");
         statistic.setId("statistic");
@@ -60,36 +56,35 @@ final class BenchmarkLab {
                                     heading("Independent lookup study", "Three consecutive seeds"),
                                     label(
                                             "4,096 and 16,384 keys   /   hits and misses   /   50%"
-                                                + " and 80% hash load",
+                                                    + " and 80% hash load",
                                             "mono"),
                                     label(
                                             "Only the small graph prefixes above enter the"
-                                                + " schedulers.",
+                                                    + " schedulers.",
                                             "muted")));
             return body;
         }
-        var tabs = row();
-        for (String name : List.of("Overview", "Timings", "Index study"))
-            tabs.getChildren()
-                    .add(
-                            button(
-                                    name,
-                                    name.equals(page) ? "primary" : "quiet",
-                                    () -> {
-                                        page = name;
-                                        view();
-                                    }));
+        var tabs =
+                tabs(
+                        page,
+                        i -> {
+                            page = i;
+                            view();
+                        },
+                        "Overview",
+                        "Timings",
+                        "Index study");
         tabs.getChildren()
                 .addAll(
                         spring(),
                         label(
                                 "Results   /   seed " + runSeed + "   /   " + trials + " runs",
                                 "muted"));
-        if (!page.equals("Overview")) tabs.getChildren().add(statistic);
+        if (page != 0) tabs.getChildren().add(statistic);
         body.getChildren().add(tabs);
         switch (page) {
-            case "Overview" -> overview();
-            case "Timings" -> timings();
+            case 0 -> overview();
+            case 1 -> timings();
             default -> indices();
         }
         return body;
@@ -107,7 +102,7 @@ final class BenchmarkLab {
                     runSeed = base;
                     rows = report.rows();
                     lookups = report.lookups();
-                    page = "Overview";
+                    page = 0;
                     view();
                 },
                 this::view);
@@ -123,11 +118,9 @@ final class BenchmarkLab {
                 panel(
                         heading(
                                 "Simulated QAOA",
-                                "Seeds "
-                                        + runSeed
-                                        + "–"
-                                        + (runSeed + 2)
-                                        + "   /   depth 2   /   512 shots each"),
+                                String.format(
+                                        "Seeds %d–%d   /   depth 2   /   512 shots each",
+                                        runSeed, runSeed + 2)),
                         line(
                                 "Qubits",
                                 "Exact",
@@ -241,9 +234,9 @@ final class BenchmarkLab {
                         study,
                         wrapped(
                                 "Both indices receive the same shuffled queries. Load applies to"
-                                    + " the hash table. Timings pool three seeds and exclude"
-                                    + " construction. JVM warm-up, allocation and OS scheduling"
-                                    + " affect the results."));
+                                        + " the hash table. Timings pool three seeds and exclude"
+                                        + " construction. JVM warm-up, allocation and OS scheduling"
+                                        + " affect the results."));
     }
 
     private String decimal(double value) {

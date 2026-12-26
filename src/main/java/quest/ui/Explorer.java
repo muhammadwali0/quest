@@ -43,6 +43,7 @@ final class Explorer {
     Explorer() {
         input.setPrefWidth(85);
         input.setId("key");
+        hint(input, "Enter 1–999 and press Enter for the first operation");
         input.setAccessibleText("Integer key 1 to 999");
         input.setOnAction(e -> operate(ACTIONS[tab][0]));
         reset();
@@ -70,29 +71,24 @@ final class Explorer {
         playback.clear();
         frames.clear();
         path.clear();
-        var tabs = row();
-        for (int i = 0; i < NAMES.length; i++) {
-            int index = i;
-            tabs.getChildren()
-                    .add(
-                            button(
-                                    NAMES[i],
-                                    i == tab ? "primary" : "quiet",
-                                    () -> {
-                                        tab = index;
-                                        view();
-                                    }));
-        }
+        var tabs =
+                tabs(
+                        tab,
+                        i -> {
+                            tab = i;
+                            view();
+                        },
+                        NAMES);
+        var restore =
+                button(
+                        "Restore examples",
+                        "secondary",
+                        () -> {
+                            reset();
+                            view();
+                        });
         tabs.getChildren()
-                .addAll(
-                        spring(),
-                        button(
-                                "Restore examples",
-                                "secondary",
-                                () -> {
-                                    reset();
-                                    view();
-                                }));
+                .addAll(spring(), hint(restore, "Reset all four structures and discard playback"));
         var controls = row(label("Key", "muted"), input);
         for (String op : ACTIONS[tab])
             controls.getChildren().add(button(op, "secondary", () -> operate(op)));
@@ -142,7 +138,7 @@ final class Explorer {
             outcome = ex.getMessage();
         }
         result.setText(outcome);
-        capture(op + " complete", -1);
+        capture(frames.isEmpty() ? "No change" : op + " complete", -1);
         if (!body.getChildren().contains(playback)) body.getChildren().set(2, playback);
         playback.start(
                 frames.size(),

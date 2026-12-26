@@ -71,40 +71,45 @@ final class Playground {
 
     private void draw() {
         int n = circuit.wires();
-        var setup = row(label("Wires", "muted"));
-        for (int i = 1; i <= 4; i++) {
-            int count = i;
-            setup.getChildren()
-                    .add(
-                            button(
-                                    "" + i,
-                                    i == n ? "primary" : "quiet",
-                                    () -> load(new Circuit(count, 0))));
-        }
+        var wires = tabs(n - 1, i -> load(new Circuit(i + 1, 0)), "1", "2", "3", "4");
+        var setup = row(label("Wires", "muted"), wires);
         setup.getChildren().add(spring());
         for (String name : List.of("Superposition", "Bell", "Interference", "GHZ"))
             setup.getChildren().add(button(name, "secondary", () -> load(Circuit.example(name))));
-        var edit =
-                row(
-                        button(
-                                "Target q" + target,
-                                "secondary",
-                                () -> {
-                                    target = (target + 1) % n;
-                                    draw();
-                                }),
-                        button(
-                                "Control q" + control,
-                                "secondary",
-                                () -> {
-                                    control = (control + 1) % n;
-                                    draw();
-                                }),
-                        label("θ rad", "muted"),
-                        angle,
-                        spring());
-        for (var gate : Gate.values())
-            edit.getChildren().add(button(gate.name(), "secondary", () -> append(gate)));
+        var destination =
+                button(
+                        "Target q" + target,
+                        "secondary",
+                        () -> {
+                            target = (target + 1) % n;
+                            draw();
+                        });
+        var source =
+                button(
+                        "Control q" + control,
+                        "secondary",
+                        () -> {
+                            control = (control + 1) % n;
+                            draw();
+                        });
+        destination.setDisable(n == 1);
+        source.setDisable(n == 1);
+        hint(destination, "Cycle the target wire for the next gate");
+        hint(source, "Cycle the control wire for the next CNOT");
+        var edit = row(destination, source, label("θ rad", "muted"), angle, spring());
+        for (var gate : Gate.values()) {
+            var add = button(gate.name(), "secondary", () -> append(gate));
+            add.setDisable(gate == Gate.CNOT && n == 1);
+            hint(
+                    add,
+                    switch (gate) {
+                        case H -> "Hadamard";
+                        case X, Z -> "Pauli-" + gate;
+                        case CNOT -> "Controlled X from q" + control + " to q" + target;
+                        case RX, RZ -> "Rotate around " + gate.name().charAt(1) + " by θ radians";
+                    });
+            edit.getChildren().add(add);
+        }
         var undo =
                 button(
                         "Undo",
@@ -117,6 +122,7 @@ final class Playground {
         undo.setDisable(circuit.steps().isEmpty());
         var sample = button("Sample 512", "secondary", this::sample);
         sample.setDisable(state == null);
+        hint(sample, "Accumulate 512 new shots from the prepared state");
         status.setText(state == null ? "Edits pending. Execute to update the state." : "");
         var actions =
                 row(
@@ -192,8 +198,10 @@ final class Playground {
                             28,
                             step.gate() == Gate.H ? CYAN : PURPLE);
             String hint = step.gate() + " on q" + step.target();
+            if (step.gate() == Gate.CNOT) hint += "   /   control q" + step.control();
             if (step.gate() == Gate.RX || step.gate() == Gate.RZ)
                 hint += "   θ = " + step.radians() + " rad";
+            gate.setCursor(javafx.scene.Cursor.HAND);
             gate.setOnMouseClicked(
                     e -> {
                         target = step.target();

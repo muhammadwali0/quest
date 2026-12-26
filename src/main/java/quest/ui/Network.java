@@ -39,24 +39,12 @@ final class Network {
     private Node load() {
         var live = session.ledger.graph();
         if (live.size() == 0 && !previous) {
-            var queue = session.ledger.incoming();
             body.getChildren()
                     .setAll(
-                            panel(
-                                    heading("Conflict graph", "No pending transfers"),
-                                    label(
-                                            "Process incoming transfers to inspect account locks.",
-                                            "muted"),
-                                    button(
-                                            queue.isEmpty()
-                                                    ? "Generate transfers"
-                                                    : "Process queue",
-                                            "primary",
-                                            () -> {
-                                                if (queue.isEmpty()) session.generate();
-                                                else session.process(queue.size());
-                                                load();
-                                            })));
+                            noPending(
+                                    session,
+                                    "Review transfers to inspect shared-account locks.",
+                                    this::load));
             return body;
         }
         graph = previous ? session.previous : live;
@@ -89,8 +77,12 @@ final class Network {
         }
         items.addAll(
                 spring(),
-                button("BFS", "secondary", () -> traverse(false)),
-                button("DFS", "secondary", () -> traverse(true)));
+                hint(
+                        button("BFS", "secondary", () -> traverse(false)),
+                        "Breadth-first search from the selected transfer"),
+                hint(
+                        button("DFS", "secondary", () -> traverse(true)),
+                        "Depth-first search from the selected transfer"));
         if (!previous)
             items.add(
                     button(
@@ -147,15 +139,13 @@ final class Network {
                 frame -> {
                     traversal = order.subList(0, frame + 1);
                     route.setText(
-                            (depthFirst ? "DFS" : "BFS")
-                                    + "    /    current T"
-                                    + graph.vertex(order.get(frame)).id()
-                                    + "\nVisited    "
-                                    + names(traversal)
-                                    + "\n"
-                                    + (depthFirst ? "Call path" : "Queue")
-                                    + "    "
-                                    + names(states.get(frame)));
+                            String.format(
+                                    "%s    /    current T%d%nVisited    %s%n%s    %s",
+                                    depthFirst ? "DFS" : "BFS",
+                                    graph.vertex(order.get(frame)).id(),
+                                    names(traversal),
+                                    depthFirst ? "Call path" : "Queue",
+                                    names(states.get(frame))));
                     var plot = new Plot(550, 424);
                     drawGraph(plot);
                     diagram.getChildren().setAll(plot);

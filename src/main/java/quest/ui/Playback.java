@@ -16,14 +16,7 @@ final class Playback extends HBox {
     private final Label counter = label("", "mono");
     private final Button play = button("Play", "secondary", this::play);
     private final Button pause = button("Pause", "quiet", this::pause);
-    private final Button next =
-            button(
-                    "Step",
-                    "secondary",
-                    () -> {
-                        pause();
-                        show(index + 1);
-                    });
+    private final Button next = button("Step", "secondary", () -> seek(index + 1));
     private IntConsumer render;
 
     Playback() {
@@ -34,18 +27,15 @@ final class Playback extends HBox {
         clock.setCycleCount(Animation.INDEFINITE);
         var rate = label("", "mono");
         rate.textProperty().bind(speed.valueProperty().asString("%.1f×"));
+        var rewind = button("Rewind", "quiet", () -> seek(0));
+        hint(rewind, "Return to the first recorded step without changing the structure");
+        hint(speed, "Playback speed from half to triple speed");
         getChildren()
                 .addAll(
                         play,
                         pause,
                         next,
-                        button(
-                                "Rewind",
-                                "quiet",
-                                () -> {
-                                    pause();
-                                    show(0);
-                                }),
+                        rewind,
                         counter,
                         spring(),
                         label("Speed", "muted"),
@@ -65,8 +55,8 @@ final class Playback extends HBox {
         this.render = render;
         total = frames;
         show(0);
-        if (total > 1) play();
         setDisable(total < 2);
+        if (total > 1) play();
     }
 
     void clear() {
@@ -75,13 +65,18 @@ final class Playback extends HBox {
         clock.stop();
     }
 
+    private void seek(int frame) {
+        pause();
+        show(frame);
+    }
+
     private void show(int frame) {
         if (render == null || frame >= total) return;
         index = frame;
         render.accept(index);
         counter.setText((index + 1) + " / " + total);
         next.setDisable(index + 1 == total);
-        if (next.isDisabled()) pause();
+        if (index + 1 == total) pause();
     }
 
     private void play() {

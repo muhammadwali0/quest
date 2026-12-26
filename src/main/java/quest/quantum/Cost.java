@@ -11,7 +11,7 @@ public final class Cost {
     public Cost(Graph graph) {
         if (graph.size() < 1 || graph.size() > LIMIT)
             throw new IllegalArgumentException("QAOA requires 1–10 vertices");
-        penalty = 1 + graph.vertices().stream().mapToInt(Transfer::priority).max().orElseThrow();
+        penalty = penaltyFor(graph);
         scores = new int[graph.all() + 1];
         for (int mask = 1; mask < scores.length; mask++) {
             int i = Integer.numberOfTrailingZeros(mask);
@@ -19,6 +19,10 @@ public final class Cost {
             int conflicts = Integer.bitCount(rest & graph.neighbours(i));
             scores[mask] = scores[rest] + graph.vertex(i).priority() - penalty * conflicts;
         }
+    }
+
+    public static int penaltyFor(Graph graph) {
+        return 1 + graph.vertices().stream().mapToInt(Transfer::priority).max().orElseThrow();
     }
 
     public int penalty() {
