@@ -24,6 +24,12 @@ final class Ui {
 
     private Ui() {}
 
+    static Rectangle rect(double x, double y, double w, double h, Color colour) {
+        var box = new Rectangle(x, y, w, h);
+        box.setFill(colour);
+        return box;
+    }
+
     static Label wrapped(String text) {
         var label = new Label(text);
         label.setWrapText(true);
