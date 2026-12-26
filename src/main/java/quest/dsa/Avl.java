@@ -3,9 +3,20 @@ package quest.dsa;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public final class Avl<T extends Comparable<T>> {
+    private BiConsumer<String, T> trace;
+
+    public void traceTo(BiConsumer<String, T> listener) {
+        trace = listener;
+    }
+
+    private void step(String action, T at) {
+        if (trace != null) trace.accept(action, at);
+    }
+
     public static final class Node<T> {
         private final T value;
         private Node<T> left, right;
@@ -86,6 +97,7 @@ public final class Avl<T extends Comparable<T>> {
     public T find(T value) {
         var node = root;
         while (node != null) {
+            step("Compare key", node.value);
             int c = value.compareTo(node.value);
             if (c == 0) return node.value;
             node = c < 0 ? node.left : node.right;
@@ -96,15 +108,22 @@ public final class Avl<T extends Comparable<T>> {
     public void insert(T value) {
         root = insert(root, Objects.requireNonNull(value));
         size++;
+        step("Insertion complete", value);
     }
 
     private Node<T> insert(Node<T> node, T value) {
-        if (node == null) return new Node<>(value);
+        if (node == null) {
+            step("Create leaf", value);
+            return new Node<>(value);
+        }
+        step("Compare key", node.value);
         int c = value.compareTo(node.value);
         if (c == 0) throw new IllegalArgumentException("Duplicate key");
         if (c < 0) node.left = insert(node.left, value);
         else node.right = insert(node.right, value);
         node.update();
+        if (trace != null)
+            step("Height " + node.height + " · balance " + node.balance(), node.value);
         if (node.balance() > 1) {
             if (node.left.balance() < 0) node.left = rotateLeft(node.left);
             return rotateRight(node);
@@ -117,6 +136,7 @@ public final class Avl<T extends Comparable<T>> {
     }
 
     private Node<T> rotateLeft(Node<T> node) {
+        step("Rotate left", node.value);
         var pivot = node.right;
         node.right = pivot.left;
         pivot.left = node;
@@ -127,6 +147,7 @@ public final class Avl<T extends Comparable<T>> {
     }
 
     private Node<T> rotateRight(Node<T> node) {
+        step("Rotate right", node.value);
         var pivot = node.left;
         node.left = pivot.right;
         pivot.right = node;
