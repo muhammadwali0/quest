@@ -154,14 +154,14 @@ final class QuantumLab {
                                             q.layers().size(),
                                             q.shots(),
                                             result.seed)),
-                new StackPane(Circuits.wires(problem, q)),
+                Circuits.wires(problem, q).frame(),
                 label("H   Hadamard      C   diagonal cost      RX   mixer      M  "
                                 + " readout",
                         "muted"));
         circuit.setPrefWidth(600);
         var search =
                 panel(heading("Best expectation", String.format(Locale.ROOT, "%.3f", q.trace().getLast())),
-                        new StackPane(Circuits.trace(q.trace())),
+                        Circuits.trace(q.trace()).frame(),
                         label("γ   cost       β   mixer      /   radians", "muted"));
         int layer = 0;
         for (var angles : q.layers())
@@ -173,10 +173,10 @@ final class QuantumLab {
         var distribution =
                 panel(heading("Basis probabilities",
                               "Top " + Math.min(8, q.states().size()) + "   /   " + q.states().size()),
-                        new StackPane(Circuits.distribution(q, n, i -> {
+                        Circuits.distribution(q, n, i -> {
                             inspected = i;
                             view();
-                        })));
+                        }).frame());
         distribution.getChildren().add(row(label("Feasible", "cyan"),
                 label("Conflict", "amber"),
                 spring(),

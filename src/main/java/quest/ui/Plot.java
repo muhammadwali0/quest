@@ -2,7 +2,8 @@ package quest.ui;
 
 import static quest.ui.Ui.*;
 
-import javafx.scene.layout.Pane;
+import javafx.beans.binding.Bindings;
+import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.*;
 import javafx.scene.text.*;
@@ -12,6 +13,17 @@ final class Plot extends Pane {
         setMinSize(width, height);
         setPrefSize(width, height);
         setMaxSize(width, height);
+    }
+
+    StackPane frame() {
+        var frame = new StackPane(this);
+        // Keep laptop geometry stable and reserve height for larger vector drawings.
+        var zoom = Bindings.max(1, Bindings.min(1.3, frame.widthProperty().divide(1.15 * getPrefWidth())));
+        scaleXProperty().bind(zoom);
+        scaleYProperty().bind(zoom);
+        frame.prefHeightProperty().bind(zoom.multiply(getPrefHeight()));
+        frame.setMinHeight(USE_PREF_SIZE);
+        return frame;
     }
 
     void line(double x, double y, double endX, double endY, Color colour) {

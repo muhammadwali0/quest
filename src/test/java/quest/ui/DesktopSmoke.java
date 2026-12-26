@@ -396,6 +396,27 @@ public final class DesktopSmoke {
             both("indices");
             press("Command Centre", "Reset");
             expect("8 synthetic transfers queued");
+            press(
+                    "+  Generate",
+                    "+  Generate",
+                    "Process queue",
+                    "Network Visualiser",
+                    "T3",
+                    "BFS",
+                    "Rewind",
+                    "Step");
+            expect("20 transfers");
+            capture("full-graph");
+            press("Quantum Laboratory");
+            fx(() -> select("depth", 4));
+            press("Run QAOA");
+            expect("n 10   /   p 4");
+            capture("ten-wires");
+            press("Circuit Playground", "4", "Control q3", "CNOT");
+            expect("Choose different control");
+            press("Control q0", "H", "CNOT", "Execute", "Sample 512");
+            expect("512 shots");
+            capture("four-wires");
         } finally {
             Platform.exit();
         }
