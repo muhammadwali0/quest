@@ -156,7 +156,15 @@ public final class DesktopSmoke {
             press("Reset", "Process queue");
             expect("1 flagged");
             capture("command");
-            press("Structure Explorer", "Insert", "Search", "Delete");
+            press(
+                    "Structure Explorer",
+                    "Insert",
+                    "Rewind",
+                    "Step",
+                    "Play",
+                    "Pause",
+                    "Search",
+                    "Delete");
             expect("removed");
             press(
                     "Linked queue",
@@ -167,7 +175,10 @@ public final class DesktopSmoke {
                     "AVL tree",
                     "Insert",
                     "In-order");
+            press("Rewind", "Step", "Step");
             capture("explorer");
+            press("Restore examples");
+            expect("Ready");
             press("Network Visualiser", "T3", "BFS", "Exact");
             expect("Score 31");
             capture("network");
