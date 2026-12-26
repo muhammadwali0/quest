@@ -13,11 +13,10 @@ import javafx.stage.Stage;
 
 import quest.statistics.RiskModel;
 
-import java.util.*;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 public final class Quest extends Application {
-    private final Map<Button, Supplier<Node>> pages = new LinkedHashMap<>();
     private final VBox navigation = new VBox(6);
     private final ScrollPane scroll = new ScrollPane();
     private Session session;
@@ -31,10 +30,11 @@ public final class Quest extends Application {
     @Override
     public void start(Stage stage) {
         var command = new Command(session);
-        page(
-                "Command Centre",
-                "M2 2 H9 V9 H2 Z M13 2 H20 V9 H13 Z M2 13 H9 V20 H2 Z M13 13 H20 V20 H13 Z",
-                command::view);
+        var home =
+                page(
+                        "Command Centre",
+                        "M2 2 H9 V9 H2 Z M13 2 H20 V9 H13 Z M2 13 H9 V20 H2 Z M13 13 H20 V20 H13 Z",
+                        command::view);
         var explorer = new Explorer();
         page(
                 "Structure Explorer",
@@ -88,15 +88,14 @@ public final class Quest extends Application {
         var params = new SnapshotParameters();
         params.setFill(Color.TRANSPARENT);
         stage.getIcons().add(logo().snapshot(params, new WritableImage(36, 36)));
-        pages.keySet().iterator().next().fire();
+        home.fire();
         stage.show();
     }
 
-    private void page(String title, String icon, Supplier<Node> content) {
+    private Button page(String title, String icon, Supplier<Node> content) {
         var nav = new Button(title, path(icon, MUTED));
         nav.getStyleClass().add("nav");
         nav.setMaxWidth(Double.MAX_VALUE);
-        pages.put(nav, content);
         navigation.getChildren().add(nav);
         nav.setOnAction(
                 e -> {
@@ -107,7 +106,9 @@ public final class Quest extends Application {
                             row(
                                     label(title, "title"),
                                     spring(),
-                                    label("SYNTHETIC   /   SEED " + Session.SEED, "eyebrow"));
+                                    label(
+                                            "SYNTHETIC   /   LEDGER SEED " + Session.SEED,
+                                            "eyebrow"));
                     var body = new VBox(19, header, content.get());
                     body.setPadding(new Insets(25, 28, 30, 28));
                     body.setMinWidth(1040);
@@ -115,6 +116,7 @@ public final class Quest extends Application {
                     scroll.setVvalue(0);
                     reveal(body);
                 });
+        return nav;
     }
 
     public static void main(String[] args) {
