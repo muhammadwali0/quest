@@ -47,6 +47,12 @@ public final class Quest extends Application {
                 "M5 6 L10 15 M17 6 L12 15 M7 4 H15 M1 4 A3 3 0 1 1 7 4 A3 3 0 1 1 1 4 M15 4 A3 3 0"
                         + " 1 1 21 4 A3 3 0 1 1 15 4 M8 18 A3 3 0 1 1 14 18 A3 3 0 1 1 8 18",
                 network::view);
+        var lab = new QuantumLab(session);
+        page(
+                "Quantum Laboratory",
+                "M1 6 H6 M12 6 H21 M1 16 H12 M18 16 H21 M6 3 H12 V9 H6 Z M12 13 H18 V19 H12 Z M15 6"
+                        + " V13 M15 5 V7",
+                lab::view);
         var brand = row(logo(), label("QUEST", "brand"));
         brand.setPadding(new Insets(4, 8, 34, 8));
         var space = new Region();
