@@ -13,21 +13,26 @@ priority in 1–100 and finite probability in [0,1]. The ledger deliberately
 checks financial validity later so an invalid amount can receive a rejection
 reason. `with` copies the record with a new status and score. `touches` and
 `conflicts` implement symmetric endpoint locks. `compareTo` orders by
-Instant, then ID. Record equality includes all fields, so a modified proposal
-cannot pass snapshot validation merely by copying an ID.
+Instant, then ID. Record equality includes all fields.
+Ledger settlement separately requires the identity of the live graph.
 
 **finance/Workload.java** owns a seeded Random and monotone sequence.
 `next` picks one of twelve senders and an offset 1–11 modulo twelve for
 a different receiver. It draws 100–100,000 minor units and priority 1–10.
 Timestamp i is the epoch plus i seconds. `generate` advances the same
-stream. `ledger` constructs independent accounts with identical initial
-balances. Recreate the workload with the same seed to replay the prefix.
+stream. Manual entries call the same `create` method, advancing the ID
+and timestamp without consuming any random draws. `ledger` constructs
+independent accounts with identical initial balances. Recreate the workload
+with the same seed to replay the prefix.
 
 **finance/Ledger.java** owns the mutable account objects. `open` inserts
 an account. `submit` reserves the ID in an AVL tree before enqueueing.
 `process` returns null for no work and preserves the next item if all 20
 pending slots are occupied. A Review carries the resulting transfer and
-any rejection reason. `graph` takes a defensive copy of pending records.
+any rejection reason. `error` centralises endpoint and balance checks.
+`graph` caches an immutable pending snapshot. Opening an account, submitting,
+reviewing or settling a transfer invalidates it. An identical list after reset
+still belongs to another graph.
 `settle` returns a Settlement with immutable lists of completed transfers
 and newly rejected deferred requests. `history` reads all terminal records.
 `recentHistory` limits work to the newest records.
@@ -42,6 +47,13 @@ exceeds 10, so it enters history as rejected. Replaying 101 with the old
 graph fails the snapshot check. The sum stays 400 throughout.
 
 ## Storage internals
+
+Each structure has an optional `traceTo` listener. A BiConsumer receives
+an operation description and the affected index or AVL key. It observes
+synchronous algorithm steps, some between two updates. A listener must
+only read state, return normally and avoid re-entering a mutator. The
+explorer attaches listeners after creating its example data. The ledger
+and benchmark instances have no active listeners.
 
 **dsa/Index.java** maintains aligned key, value and tombstone arrays.
 `home` computes a slot. The two `locate` overloads share the same bounded
@@ -60,8 +72,9 @@ then 1. The ledger and breadth-first graph traversal both use this queue.
 
 **dsa/MaxHeap.java** uses an Object array, a comparator and a live size.
 `at` bounds-checks access. During insertion and extraction the algorithm
-moves a hole through the occupied prefix, then fills it once. The unused
-tail is cleared to release references. Comparator order determines what
+places the moving key at each new position before emitting a step. This
+keeps the occupied prefix readable during playback. Extraction clears the
+vacated tail reference. Comparator order determines what
 counts as a maximum. See [the heap example](algorithms.md).
 
 **dsa/Avl.java** uses Comparable keys. A static nested Node exposes
@@ -79,7 +92,9 @@ A→B, B→C, D→E the rows are 010, 001, 000. Mask 011 fails because row
 zero intersects bit one. Mask 101 is valid. `independent` and `weight`
 locate each selected vertex using trailing-zero count, then clear it with
 `mask &= mask - 1`. `batch` validates before decoding. `bfs` uses the
-linked queue and `dfs` uses recursion bounded by graph size.
+linked queue and `dfs` uses recursion bounded by graph size. Overloads
+can pass an immutable frontier or call path to a Consumer. Trace collection
+preserves the same visit order and never changes the graph.
 
 **optimisation/Schedulers.java** returns a Result with mask, weight,
 candidates examined, conflicts and elapsed nanoseconds. `greedy` queues
@@ -110,7 +125,8 @@ TP/(TP+FN). Empty positive denominators give zero. Seed 27 yields TP 129,
 FP 4, TN 261 and FN 6. The live activity feature counts matching senders
 among the last seven successfully reviewed requests. This distribution
 differs from the training generator. Metrics describe the artificial label
-rule and cannot establish reliability on external data.
+rule and cannot establish reliability on external data. Manual amounts
+can exceed the training range. Interpret such predictions as extrapolation.
 
 ## Circuit execution
 
@@ -120,8 +136,18 @@ multiplication. H and RX update pairs, Z negates selected components and
 RZ applies opposite half angles. `normSquared` checks total mass.
 `normalise` explicitly rescales. `sample` reads without collapsing.
 
+**quantum/Circuit.java** stores the playground's basis index and ordered
+Step records. A Step pairs a Gate enum with a target, a possible control
+and a fixed angle. `append` checks bounds before inserting. `undo` removes
+the newest step and `reset` preserves the basis while clearing the list.
+`execute` builds one State, then each step dispatches directly to a gate
+method. For GHZ the populated indices progress from {0} to {0,1}, {0,3},
+then {0,7}. Runtime for g gates on n wires is O(g 2ⁿ), bounded by g ≤ 12
+and n ≤ 4. Sampling a shot costs O(2ⁿ) in the worst case.
+
 **quantum/Cost.java** precomputes all basis scores using a recurrence on
-the lowest set bit. `evolve` applies phase −γC(x) to each basis amplitude.
+the lowest set bit. `penaltyFor` lets the inspector show the same penalty
+without rebuilding the diagonal. `evolve` applies phase −γC(x) to each basis amplitude.
 `expectation` weights scores by probabilities and checks dimensions.
 
 **quantum/Qaoa.java** stores angles in Layer records. `circuit` prepares
@@ -134,42 +160,73 @@ optima. See [conventions and worked examples](quantum-simulation.md).
 ## Desktop and measurement
 
 **benchmark/Benchmarks.java** provides the console entry point. `run`
-builds four workloads, `measure` compares operations, `median` removes
-warm-ups and `process` creates an independent ledger per trial. A volatile
-checksum consumes results outside the timed interval. The reference
-ArrayDeque is confined to the comparison. See [measurement design](benchmarking.md).
+builds four small workloads and `report` adds the independent lookup matrix.
+`time` collects elapsed times after two warm-ups. `Stats.of` converts totals
+to per-unit times and calculates the median, extremes and population
+deviation. `measure` includes complete solver calls on one immutable graph.
+`quality` aggregates one deterministic result per search seed. `lookup`
+checks exact hit counts and pools timings across three input seeds.
+`process` creates an independent ledger per trial. A volatile checksum
+consumes results outside the timed interval. The reference ArrayDeque
+is confined to the comparison. See [measurement design](benchmarking.md).
 
 **ui/Quest.java** is the JavaFX entry point. `init` constructs the session
 before the stage appears. `start` creates the navigation rail and one
 controller per page. `page` uses a Supplier to refresh a view when selected.
-The outer scroll pane handles content beyond the viewport.
+Ctrl+1 through Ctrl+5 invoke the navigation buttons. Below 1280 pixels the
+rail shows icons with tooltips. The outer scroll pane keeps long reports
+accessible. Leaving a page cancels the active worker.
 
 **ui/Session.java** owns the interactive ledger, trained model, generator,
 latest batch snapshot and operational metrics. `reset` restores seed 51.
 `generate` adds up to eight transfers without exceeding the live limit.
-`process` measures review time only. `settle` records the result and
+`submit` checks the decimal grammar and priority, uses BigDecimal for exact
+conversion and checks `room` before queueing. `counterexample` starts a fresh
+ledger and submits the three manual example transfers. `process` measures
+review time only. `settle` records the result and
 preserves the graph for subsequent inspection.
 
 **ui/Command.java** composes controls, metrics, stream, detail panel and
 accounts. The visible ID-to-status map drives short transitions only for
 new or changed rows. It is presentation state. Selecting a row changes
 the inspected transfer. Monetary formatting never feeds the ledger.
+`compose` opens a modal JavaFX dialog. Invalid input consumes the submit
+event to leave the form open. Only the explicit preset replaces a session.
 
 **ui/Explorer.java** constructs isolated data structures. `operate` calls
 their actual operations and `view` reads slots, links, array indices or AVL
 children. Tree x coordinates come from in-order ranks. The heap uses
 complete-tree levels. The display caps the queue at ten entries and both
-trees at fifteen for legibility.
+trees at fifteen for legibility. Each `capture` stores one drawing and label.
+The string key `36` hashes to 1,635. Its home slot is 7. Slots 7, 8 and
+9 hold 12, 24 and 49, then slot 10 accepts 36. Delete and reinsert 36 to
+watch the tombstone checked and reused.
+
+**ui/Playback.java** shares a Timeline controller between two views.
+`start` accepts a frame count and an IntConsumer that renders a frame.
+`seek` pauses before stepping or rewinding. A slider scales the 780 ms
+interval. `clear` releases the renderer and stops the timeline. None of
+these operations replays a write.
 
 **ui/Network.java** chooses the current or previous graph. `controls`
 runs solvers and traversals. `drawGraph` lays out vertices on an ellipse.
 `inspector` derives account names from incident edges. `summary` decodes
 the chosen mask and its complement. Only a live snapshot can settle.
+`traverse` renders increasing prefixes of the graph's order. Each step
+shows the current transfer and matching queue or recursive path.
 
 **ui/QuantumLab.java** captures a prefix of the pending graph and run
 parameters. `run` delegates the three solvers to a worker. `render` uses
 their returned records. `inspection` accepts an exact-width binary string.
 Changing the inspected basis never changes the settlement candidate.
+An input listener clears obsolete comparisons. The submit handler checks
+the original result and graph identity again before settling.
+
+**ui/Playground.java** renders a Circuit, including input bits and stored
+angles. `execute` resets the shot stream and counts. `sample` advances that
+stream by 512 draws. `histogram` shows every amplitude and scales theoretical
+and empirical bars to probability one. This editor operates independently
+of the settlement optimisation mode.
 
 **ui/Circuits.java** draws one wire per vertex, layer blocks and the
 readout. Tooltips show actual angles. `trace` plots the running best
@@ -178,27 +235,38 @@ the largest bar to the available width. The numbers give absolute mass.
 
 **ui/BenchmarkLab.java** configures repetitions and seed. `view` shows
 the planned workload before a run, then builds timings and calls `rates`
-and `ratios` using only computed rows. A missing candidate displays none.
+and `ratios` using only computed rows. The Overview uses mean QAOA quality.
+The statistic selector switches the Timings and Index study tables without
+rerunning the benchmark. A missing candidate displays none.
 
 **ui/Plot.java** is a bounded JavaFX pane for vector lines, text, blocks and
-nodes. **ui/Ui.java** contains shared layout, exact monetary formatting,
+nodes. `frame` binds scale and height for wide layouts.
+
+**ui/Ui.java** contains shared layout, exact monetary formatting,
 bitstring rendering, fades, colour constants and the vector logo.
 `src/main/resources/quest.css` styles the shell and interactive states.
 
 **ui/Job.java** wraps a JavaFX Task. The worker receives a progress consumer.
 Completion, failure and cancellation handlers run on the application thread.
-Workers are daemon threads. Cancellation interrupts the current computation.
+Workers are daemon threads. Cancellation disconnects success and failure
+handlers before interrupting the worker, then restores the controls. The
+shell only permits one foreground job.
 
 ## Reproduction and maintenance
 
 Run `mvn clean verify` for the JUnit suite. Test classes live under
 `src/test/java/quest`. IntegrationTest covers 1,000 transfers, maximum sizes,
 invalid-only readout and a direct edge-sum oracle. SessionTest locks down
-the demonstration. DesktopSmoke is a separate executable that exercises
-all pages, captures PNG files under target/screens and exits.
+the demonstration. ManualTransferTest covers identity and balance checks.
+TraceTest checks intermediate events. CircuitTest checks amplitudes,
+entanglement and edits. BenchmarksTest independently reconstructs the
+three-seed metrics. DesktopSmoke is a separate executable that exercises
+all five pages, checks label bounds, captures PNG files under
+`target/screens` and exits.
 
-On Linux x86-64 after Maven verification, use a graphical session or prefix
-the Java command below with `xvfb-run -a -s '-screen 0 2048x1200x24'`.
+On Linux x86-64 after Maven verification, use an undecorated virtual
+display so the desktop test can request precise scene sizes. Prefix the
+Java command below with `xvfb-run -a -s '-screen 0 2048x1200x24'`.
 
 ```bash
 fx=$(printf '%s:' ~/.m2/repository/org/openjfx/javafx-{base,graphics,controls}/27.0.1/*-linux.jar)
