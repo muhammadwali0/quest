@@ -39,8 +39,14 @@ public final class Quest extends Application {
         page(
                 "Structure Explorer",
                 "M8 1 H14 V7 H8 Z M11 7 V12 H4 V15 M11 12 H18 V15 M1 15 H7 V21 H1 Z M15 15 H21 V21"
-                    + " H15 Z",
+                        + " H15 Z",
                 explorer::view);
+        var network = new Network(session);
+        page(
+                "Network Visualiser",
+                "M5 6 L10 15 M17 6 L12 15 M7 4 H15 M1 4 A3 3 0 1 1 7 4 A3 3 0 1 1 1 4 M15 4 A3 3 0"
+                        + " 1 1 21 4 A3 3 0 1 1 15 4 M8 18 A3 3 0 1 1 14 18 A3 3 0 1 1 8 18",
+                network::view);
         var brand = row(logo(), label("QUEST", "brand"));
         brand.setPadding(new Insets(4, 8, 34, 8));
         var space = new Region();

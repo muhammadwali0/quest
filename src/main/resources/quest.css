@@ -50,9 +50,17 @@
 .quiet, .nav { -fx-background-color: transparent; -fx-text-fill: #acbcd0; }
 .nav { -fx-alignment: center-left; -fx-graphic-text-gap: 12; -fx-padding: 12 9; -fx-font-weight: normal; }
 .nav.active { -fx-background-color: #183638; -fx-text-fill: #70eadb; -fx-font-weight: bold; }
+.nav SVGPath { -fx-stroke: #91a4bb; }
 .nav.active SVGPath { -fx-stroke: #53dfd0; }
 .entry, .picked { -fx-cursor: hand; -fx-border-color: transparent transparent #253043 transparent; }
 .picked { -fx-background-color: #1c343e; -fx-border-color: transparent transparent transparent #53dfd0; }
 .progress-bar > .track { -fx-background-color: #2a394b; }
 .progress-bar > .bar { -fx-background-color: #53dfd0; -fx-padding: 3; }
 .tooltip { -fx-font-size: 13px; -fx-background-color: #243449; }
+.vertex { -fx-background-radius: 40; -fx-border-radius: 40; -fx-padding: 0; -fx-font-size: 12px; -fx-border-width: 1.5; }
+.deferred { -fx-border-color: #8498ad; -fx-background-color: #192534; }
+.chosen { -fx-border-color: #53dfd0; -fx-text-fill: #78eee0; -fx-background-color: #133d40; }
+.completed { -fx-border-color: #ae9aff; -fx-text-fill: #c9bfff; -fx-background-color: #332c50; }
+.vertex:hover { -fx-background-color: #3b4c62; }
+.text-field { -fx-background-color: #0d121b; -fx-text-fill: #dce6f3; -fx-padding: 9; }
+.text-field:focused { -fx-border-color: #53dfd0; }

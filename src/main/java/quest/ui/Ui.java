@@ -24,6 +24,14 @@ final class Ui {
 
     private Ui() {}
 
+    static Label wrapped(String text) {
+        var label = new Label(text);
+        label.setWrapText(true);
+        label.getStyleClass().add("mono");
+        label.setMinWidth(0);
+        return label;
+    }
+
     static Label label(String text, String style) {
         var label = new Label(text);
         label.getStyleClass().add(style);
