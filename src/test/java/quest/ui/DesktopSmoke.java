@@ -1,0 +1,151 @@
+package quest.ui;
+
+import javafx.application.Platform;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.stage.Stage;
+
+import java.awt.image.BufferedImage;
+import java.nio.file.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+
+import javax.imageio.ImageIO;
+
+public final class DesktopSmoke {
+    private static Stage window;
+    private static Scene scene;
+    private static final AtomicReference<Throwable> failure = new AtomicReference<>();
+
+    private static void fx(Runnable operation) throws Exception {
+        var task = new FutureTask<Void>(operation, null);
+        Platform.runLater(task);
+        task.get(30, TimeUnit.SECONDS);
+        if (failure.get() != null) throw new AssertionError(failure.get());
+    }
+
+    private static Button find(String name) {
+        return scene.getRoot().lookupAll(".button").stream()
+                .filter(n -> n instanceof Button b && name.equals(b.getText()) && b.isVisible())
+                .map(Button.class::cast)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static void await(BooleanSupplier ready, String description) throws Exception {
+        for (int i = 0; i < 300; i++) {
+            var check = new FutureTask<Boolean>(ready::getAsBoolean);
+            Platform.runLater(check);
+            if (check.get(10, TimeUnit.SECONDS)) return;
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Timed out waiting for " + description);
+    }
+
+    private static void press(String... buttons) throws Exception {
+        for (String name : buttons) {
+            await(() -> find(name) != null && !find(name).isDisabled(), name);
+            fx(() -> find(name).fire());
+        }
+    }
+
+    private static void expect(String text) throws Exception {
+        await(
+                () ->
+                        scene.getRoot().lookupAll(".label").stream()
+                                .anyMatch(
+                                        node ->
+                                                node instanceof Label l
+                                                        && l.getText().contains(text)),
+                text);
+    }
+
+    private static void capture(String name) throws Exception {
+        Thread.sleep(400);
+        var file = Path.of("target", "screens", name + ".png");
+        Files.createDirectories(file.getParent());
+        var capture =
+                new FutureTask<BufferedImage>(
+                        () -> {
+                            var image = scene.snapshot(null);
+                            int w = (int) image.getWidth(), h = (int) image.getHeight();
+                            int[] pixels = new int[w * h];
+                            image.getPixelReader()
+                                    .getPixels(
+                                            0,
+                                            0,
+                                            w,
+                                            h,
+                                            javafx.scene.image.PixelFormat.getIntArgbInstance(),
+                                            pixels,
+                                            0,
+                                            w);
+                            var rgb = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                            rgb.setRGB(0, 0, w, h, pixels, 0, w);
+                            return rgb;
+                        });
+        Platform.runLater(capture);
+        var rgb = capture.get(20, TimeUnit.SECONDS);
+        ImageIO.write(rgb, "png", file.toFile());
+        System.out.println(file + "   " + rgb.getWidth() + " × " + rgb.getHeight());
+    }
+
+    public static void main(String[] args) throws Exception {
+        Thread.setDefaultUncaughtExceptionHandler(
+                (thread, error) -> {
+                    failure.compareAndSet(null, error);
+                    error.printStackTrace();
+                });
+        Platform.startup(() -> {});
+        try {
+            var app = new Quest();
+            app.init();
+            fx(
+                    () -> {
+                        window = new Stage();
+                        app.start(window);
+                        scene = window.getScene();
+                        window.setWidth(1366);
+                        window.setHeight(768);
+                    });
+            press("Process queue");
+            expect("1 flagged");
+            capture("command");
+            press("Structure Explorer", "Insert", "Search", "Delete");
+            expect("removed");
+            press(
+                    "Linked queue",
+                    "Enqueue",
+                    "Dequeue",
+                    "Max heap",
+                    "Extract max",
+                    "AVL tree",
+                    "Insert",
+                    "In-order");
+            capture("explorer");
+            press("Network Visualiser", "T3", "BFS", "Exact");
+            expect("Score 31");
+            capture("network");
+            press("DFS", "Quantum Laboratory", "Run QAOA");
+            expect("Settlement comparison");
+            press("Inspect");
+            capture("quantum");
+            fx(
+                    () -> {
+                        window.setWidth(1920);
+                        window.setHeight(1080);
+                    });
+            capture("quantum-wide");
+            press("Settle sampled batch", "Command Centre");
+            expect("Batch 1 settled");
+            press("Benchmark Laboratory", "Run benchmark");
+            expect("Processing rate");
+            capture("benchmark");
+            press("Command Centre", "Reset");
+            expect("8 synthetic transfers queued");
+        } finally {
+            Platform.exit();
+        }
+    }
+}
