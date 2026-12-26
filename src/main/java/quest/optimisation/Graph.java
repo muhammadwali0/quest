@@ -4,6 +4,7 @@ import quest.dsa.Line;
 import quest.model.Transfer;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 public final class Graph {
     public static final int LIMIT = 20;
@@ -78,6 +79,10 @@ public final class Graph {
     }
 
     public List<Integer> bfs(int start) {
+        return bfs(start, null);
+    }
+
+    public List<Integer> bfs(int start, Consumer<List<Integer>> frontier) {
         var order = new ArrayList<Integer>();
         var queue = new Line<Integer>();
         int seen = 1 << Objects.checkIndex(start, size());
@@ -90,19 +95,42 @@ public final class Graph {
                     queue.enqueue(j);
                     seen |= 1 << j;
                 }
+            if (frontier != null) {
+                var pending = new ArrayList<Integer>();
+                queue.visit(pending::add);
+                frontier.accept(List.copyOf(pending));
+            }
         }
         return order;
     }
 
     public List<Integer> dfs(int start) {
+        return dfs(start, null);
+    }
+
+    public List<Integer> dfs(int start, Consumer<List<Integer>> stack) {
         var order = new ArrayList<Integer>();
-        visit(Objects.checkIndex(start, size()), new boolean[size()], order);
+        visit(
+                Objects.checkIndex(start, size()),
+                new boolean[size()],
+                order,
+                new ArrayList<>(),
+                stack);
         return order;
     }
 
-    private void visit(int i, boolean[] seen, List<Integer> order) {
+    private void visit(
+            int i,
+            boolean[] seen,
+            List<Integer> order,
+            List<Integer> path,
+            Consumer<List<Integer>> stack) {
         seen[i] = true;
         order.add(i);
-        for (int j = 0; j < size(); j++) if (adjacent(i, j) && !seen[j]) visit(j, seen, order);
+        path.add(i);
+        if (stack != null) stack.accept(List.copyOf(path));
+        for (int j = 0; j < size(); j++)
+            if (adjacent(i, j) && !seen[j]) visit(j, seen, order, path, stack);
+        path.removeLast();
     }
 }

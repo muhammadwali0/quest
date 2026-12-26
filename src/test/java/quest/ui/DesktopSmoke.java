@@ -179,10 +179,15 @@ public final class DesktopSmoke {
             capture("explorer");
             press("Restore examples");
             expect("Ready");
-            press("Network Visualiser", "T3", "BFS", "Exact");
+            press("Network Visualiser", "T3", "BFS", "Rewind", "Step");
+            expect("Queue");
+            capture("traversal");
+            press("Exact");
             expect("Score 31");
             capture("network");
-            press("DFS", "Quantum Laboratory");
+            press("DFS", "Rewind", "Step");
+            expect("Call path");
+            press("Play", "Quantum Laboratory");
             experimentState();
             press("Run QAOA");
             expect("Settlement comparison");
