@@ -17,3 +17,10 @@ jobs:
           java-version: '27'
           cache: maven
       - run: mvn -B -ntp clean verify
+      - name: Exercise the JavaFX desktop on a virtual display
+        run: |
+          fx=$(printf '%s:' ~/.m2/repository/org/openjfx/javafx-{base,graphics,controls}/27.0.1/*-linux.jar)
+          xvfb-run -a -s '-screen 0 2048x1200x24' java \
+            --module-path "${fx%:}" --add-modules javafx.controls \
+            --enable-native-access=javafx.graphics \
+            -cp target/classes:target/test-classes quest.ui.DesktopSmoke
