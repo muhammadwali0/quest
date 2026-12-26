@@ -12,18 +12,14 @@ import java.util.*;
 
 final class Explorer {
     private static final String[] NAMES = {"Hash table", "Linked queue", "Max heap", "AVL tree"};
-    private static final String[][] ACTIONS = {
-        {"Insert", "Search", "Delete"},
-        {"Enqueue", "Dequeue"},
-        {"Insert", "Extract max"},
-        {"Insert", "Search", "In-order"}
-    };
-    private static final String[] COST = {
-        "O(1) expected · O(n) worst",
-        "O(1) both ends",
-        "O(log n) updates",
-        "O(log n) updates · O(n) traversal"
-    };
+    private static final String[][] ACTIONS = {{"Insert", "Search", "Delete"},
+            {"Enqueue", "Dequeue"},
+            {"Insert", "Extract max"},
+            {"Insert", "Search", "In-order"}};
+    private static final String[] COST = {"O(1) expected · O(n) worst",
+            "O(1) both ends",
+            "O(log n) updates",
+            "O(log n) updates · O(n) traversal"};
 
     private record Frame(String title, Plot drawing) {}
 
@@ -43,6 +39,7 @@ final class Explorer {
     Explorer() {
         input.setPrefWidth(85);
         input.setId("key");
+        hint(input, "Enter 1–999 and press Enter for the first operation");
         input.setAccessibleText("Integer key 1 to 999");
         input.setOnAction(e -> operate(ACTIONS[tab][0]));
         reset();
@@ -70,29 +67,15 @@ final class Explorer {
         playback.clear();
         frames.clear();
         path.clear();
-        var tabs = row();
-        for (int i = 0; i < NAMES.length; i++) {
-            int index = i;
-            tabs.getChildren()
-                    .add(
-                            button(
-                                    NAMES[i],
-                                    i == tab ? "primary" : "quiet",
-                                    () -> {
-                                        tab = index;
-                                        view();
-                                    }));
-        }
-        tabs.getChildren()
-                .addAll(
-                        spring(),
-                        button(
-                                "Restore examples",
-                                "secondary",
-                                () -> {
-                                    reset();
-                                    view();
-                                }));
+        var tabs = tabs(tab, i -> {
+            tab = i;
+            view();
+        }, NAMES);
+        var restore = button("Restore examples", "secondary", () -> {
+            reset();
+            view();
+        });
+        tabs.getChildren().addAll(spring(), hint(restore, "Reset all four structures and discard playback"));
         var controls = row(label("Key", "muted"), input);
         for (String op : ACTIONS[tab])
             controls.getChildren().add(button(op, "secondary", () -> operate(op)));
@@ -100,14 +83,11 @@ final class Explorer {
         action.setText("Ready");
         result.setText("Choose an operation to record its steps");
         display.getChildren().setAll(draw(-1));
-        body.getChildren()
-                .setAll(
-                        tabs,
-                        panel(controls, row(action, spring(), result), display),
-                        label(
-                                "Isolated examples   /   integer keys 1–999   /   graph traversal"
-                                        + " in Network Visualiser",
-                                "muted"));
+        body.getChildren().setAll(tabs,
+                panel(controls, row(action, spring(), result), display),
+                label("Isolated examples   /   integer keys 1–999   /   graph traversal"
+                                + " in Network Visualiser",
+                        "muted"));
         return body;
     }
 
@@ -117,56 +97,44 @@ final class Explorer {
         path.clear();
         String outcome;
         try {
-            outcome =
-                    switch (op) {
-                        case "Dequeue" ->
-                                queue.size() == 0
-                                        ? "Queue empty"
-                                        : "Head removed   " + queue.dequeue();
-                        case "Extract max" ->
-                                heap.size() == 0 ? "Heap empty" : "Maximum   " + heap.extract();
-                        case "In-order" -> {
-                            var values = new ArrayList<Integer>();
-                            tree.visit(
-                                    v -> {
-                                        values.add(v);
-                                        capture("Visit", v);
-                                    });
-                            yield values.toString();
-                        }
-                        default -> update(op, Integer.parseInt(input.getText().strip()));
-                    };
+            outcome = switch (op) {
+                case "Dequeue" -> queue.size() == 0 ? "Queue empty" : "Head removed   " + queue.dequeue();
+                case "Extract max" -> heap.size() == 0 ? "Heap empty" : "Maximum   " + heap.extract();
+                case "In-order" -> {
+                    var values = new ArrayList<Integer>();
+                    tree.visit(v -> {
+                        values.add(v);
+                        capture("Visit", v);
+                    });
+                    yield values.toString();
+                }
+                default -> update(op, Integer.parseInt(input.getText().strip()));
+            };
         } catch (NumberFormatException ex) {
             outcome = "Enter an integer from 1 to 999";
         } catch (IllegalArgumentException | IllegalStateException ex) {
             outcome = ex.getMessage();
         }
         result.setText(outcome);
-        capture(op + " complete", -1);
+        capture(frames.isEmpty() ? "No change" : op + " complete", -1);
         if (!body.getChildren().contains(playback)) body.getChildren().set(2, playback);
-        playback.start(
-                frames.size(),
-                i -> {
-                    var frame = frames.get(i);
-                    action.setText(frame.title);
-                    display.getChildren().setAll(frame.drawing);
-                    reveal(frame.drawing);
-                });
+        playback.start(frames.size(), i -> {
+            var frame = frames.get(i);
+            action.setText(frame.title);
+            display.getChildren().setAll(frame.drawing);
+            reveal(frame.drawing);
+        });
     }
 
     private String update(String op, int value) {
-        if (value < 1 || value > 999)
-            throw new IllegalArgumentException("Enter an integer from 1 to 999");
+        if (value < 1 || value > 999) throw new IllegalArgumentException("Enter an integer from 1 to 999");
         String key = "" + value;
         switch (op) {
             case "Delete" -> {
                 return key + (table.remove(key) ? " removed" : " absent");
             }
             case "Search" -> {
-                return key
-                        + ((tab == 0 ? table.get(key) : tree.find(value)) == null
-                                ? " absent"
-                                : " found");
+                return key + ((tab == 0 ? table.get(key) : tree.find(value)) == null ? " absent" : " found");
             }
             case "Enqueue" -> {
                 if (queue.size() == 10) throw new IllegalStateException("Display limit 10");
@@ -179,11 +147,7 @@ final class Explorer {
                     if (tree.size() == 15) throw new IllegalStateException("Display limit 15");
                     int before = tree.rotations();
                     tree.insert(value);
-                    return "Inserted "
-                            + value
-                            + "   /   "
-                            + (tree.rotations() - before)
-                            + " rotations";
+                    return "Inserted " + value + "   /   " + (tree.rotations() - before) + " rotations";
                 }
             }
         }
@@ -199,31 +163,28 @@ final class Explorer {
     private Plot draw(int focus) {
         var plot = new Plot(900, 368);
         int size;
-        String detail =
-                switch (tab) {
-                    case 0 -> {
-                        size = table.size();
-                        yield slots(plot, focus);
-                    }
-                    case 1 -> {
-                        size = queue.size();
-                        yield links(plot, focus);
-                    }
-                    case 2 -> {
-                        size = heap.size();
-                        yield heap(plot, focus);
-                    }
-                    default -> {
-                        var values = new ArrayList<Integer>();
-                        tree.visit(values::add);
-                        size = values.size();
-                        tree(plot, tree.root(), values, 0, focus);
-                        yield "Balance below each key    /    height "
-                                + tree.root().height()
-                                + "    /    rotations "
-                                + tree.rotations();
-                    }
-                };
+        String detail = switch (tab) {
+            case 0 -> {
+                size = table.size();
+                yield slots(plot, focus);
+            }
+            case 1 -> {
+                size = queue.size();
+                yield links(plot, focus);
+            }
+            case 2 -> {
+                size = heap.size();
+                yield heap(plot, focus);
+            }
+            default -> {
+                var values = new ArrayList<Integer>();
+                tree.visit(values::add);
+                size = values.size();
+                tree(plot, tree.root(), values, 0, focus);
+                yield "Balance below each key    /    height " + tree.root().height()
+                        + "    /    rotations " + tree.rotations();
+            }
+        };
         if (size == 0) plot.text("Empty structure", 450, 160, MUTED);
         plot.text(size + " entries    /    " + detail, 450, 353, MUTED);
         return plot;
@@ -238,34 +199,23 @@ final class Explorer {
             int x = 50 + i * 80;
             p.text(String.format("%02d", i), x, 106, MUTED);
             String key = table.key(i);
-            p.block(
-                    key != null ? key : table.deleted(i) ? "×" : "–",
-                    x,
-                    162,
-                    62,
-                    66,
-                    colour(i, focus));
+            p.block(key != null ? key : table.deleted(i) ? "×" : "–", x, 162, 62, 66, colour(i, focus));
             if (path.contains(i)) p.text("•", x, 220, CYAN);
         }
-        return "Probes "
-                + path
-                + "    /    cumulative collisions "
-                + table.collisions()
+        return "Probes " + path + "    /    cumulative collisions " + table.collisions()
                 + "    /    × tombstone";
     }
 
     private String links(Plot p, int focus) {
         int[] index = {0};
-        queue.visit(
-                v -> {
-                    int i = index[0]++, x = 54 + 88 * i;
-                    p.block(v.toString(), x, 165, 60, 52, colour(i, focus));
-                    if (i > 0) p.text("→", x - 44, 164, MUTED);
-                    if (i == 0) p.text("HEAD", x, 110, CYAN);
-                    if (i == queue.size() - 1) p.text("TAIL", x, 220, CYAN);
-                });
-        if (focus == queue.size() && queue.size() > 0)
-            p.block("+", 54 + 88 * focus, 165, 60, 52, AMBER);
+        queue.visit(v -> {
+            int i = index[0]++, x = 54 + 88 * i;
+            p.block(v.toString(), x, 165, 60, 52, colour(i, focus));
+            if (i > 0) p.text("→", x - 44, 164, MUTED);
+            if (i == 0) p.text("HEAD", x, 110, CYAN);
+            if (i == queue.size() - 1) p.text("TAIL", x, 220, CYAN);
+        });
+        if (focus == queue.size() && queue.size() > 0) p.block("+", 54 + 88 * focus, 165, 60, 52, AMBER);
         return "First in, first out    /    display limit 10";
     }
 

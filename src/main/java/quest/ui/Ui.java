@@ -12,17 +12,16 @@ import javafx.util.Duration;
 import quest.model.Transfer;
 
 import java.util.*;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
 final class Ui {
-    static final Color CYAN = Color.web("#53dfd0"),
-            PURPLE = Color.web("#ae9aff"),
-            AMBER = Color.web("#f2ba68"),
-            MUTED = Color.web("#91a4bb"),
-            GRID = Color.web("#2b384a"),
-            INK = Color.web("#101722");
+    static final Color CYAN = Color.web("#53dfd0"), PURPLE = Color.web("#ae9aff"),
+                       AMBER = Color.web("#f2ba68"), MUTED = Color.web("#91a4bb"),
+                       GRID = Color.web("#2b384a"), INK = Color.web("#101722");
 
-    private Ui() {}
+    private Ui() {
+    }
 
     static Rectangle rect(double x, double y, double w, double h, Color colour) {
         var box = new Rectangle(x, y, w, h);
@@ -51,6 +50,42 @@ final class Ui {
         b.setOnAction(e -> action.run());
         b.setMinWidth(Region.USE_PREF_SIZE);
         return b;
+    }
+
+    static <T extends Control> T hint(T control, String text) {
+        control.setTooltip(new Tooltip(text));
+        return control;
+    }
+
+    static HBox tabs(int selected, IntConsumer select, String... names) {
+        var bar = row();
+        for (int i = 0; i < names.length; i++) {
+            int index = i;
+            var tab = button(names[i], i == selected ? "primary" : "quiet", () -> select.accept(index));
+            bar.getChildren().add(tab);
+        }
+        return bar;
+    }
+
+    static ComboBox<Integer> numbers(String name, int initial, Integer... values) {
+        var choice = new ComboBox<Integer>();
+        choice.setId(name);
+        choice.setAccessibleText(name);
+        choice.getItems().addAll(values);
+        choice.setValue(initial);
+        return choice;
+    }
+
+    static VBox noPending(Session session, String purpose, Runnable refresh) {
+        int waiting = session.ledger.incoming().size();
+        var next = button(waiting == 0 ? "Generate transfers" : "Process queue", "primary", () -> {
+            if (waiting == 0)
+                session.generate();
+            else
+                session.process(waiting);
+            refresh.run();
+        });
+        return panel(heading("No pending transfers", waiting + " incoming"), label(purpose, "muted"), next);
     }
 
     static Region spring() {

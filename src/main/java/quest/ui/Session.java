@@ -52,8 +52,7 @@ final class Session {
     }
 
     long submit(String from, String to, String amount, String priority) {
-        if (room() == 0)
-            throw new IllegalStateException("Process and settle a batch to free space");
+        if (room() == 0) throw new IllegalStateException("Process and settle a batch to free space");
         if (!amount.matches("[0-9]{1,15}(\\.[0-9]{1,2})?"))
             throw new IllegalArgumentException("Enter an amount such as 25.50");
         if (!priority.matches("[1-9][0-9]?|100"))
@@ -100,14 +99,8 @@ final class Session {
         previous = graph;
         lastMask = mask;
         batches++;
-        event =
-                "Batch "
-                        + batches
-                        + " settled   /   "
-                        + settled.size()
-                        + " transfers   /   "
-                        + graph.weight(mask)
-                        + " priority";
+        event = "Batch " + batches + " settled   /   " + settled.size() + " transfers   /   "
+                + graph.weight(mask) + " priority";
         log.add("B" + batches + "   " + Ui.ids(settled));
     }
 }
