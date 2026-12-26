@@ -42,9 +42,14 @@ public final class Index<V> {
 
     // A tombstone is reusable only after ruling out a duplicate further along the chain.
     public int locate(String key) {
+        return locate(key, slot -> {});
+    }
+
+    public int locate(String key, java.util.function.IntConsumer visit) {
         int vacant = -1;
         int slot = home(key);
         for (int step = 0; step < capacity(); step++) {
+            visit.accept(slot);
             if (key.equals(keys[slot])) return slot;
             if (keys[slot] == null) {
                 if (vacant < 0) vacant = slot;

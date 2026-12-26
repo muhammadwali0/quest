@@ -20,6 +20,9 @@ class StructuresTest {
         assertThrows(IllegalStateException.class, () -> table.put("J", 4));
         assertTrue(table.remove("A"));
         assertTrue(table.deleted(2));
+        var visited = new ArrayList<Integer>();
+        table.locate("G", visited::add);
+        assertEquals(List.of(2, 0, 1), visited);
         assertEquals(3, table.get("G"));
         assertThrows(IllegalArgumentException.class, () -> table.put("G", 4));
         table.put("J", 4);
