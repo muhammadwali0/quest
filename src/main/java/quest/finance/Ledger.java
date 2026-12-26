@@ -1,0 +1,131 @@
+package quest.finance;
+
+import static quest.model.Transfer.Status.*;
+
+import quest.dsa.*;
+import quest.model.Transfer;
+import quest.optimisation.Graph;
+import quest.statistics.RiskModel;
+
+import java.util.*;
+
+public final class Ledger {
+    private static final class Account {
+        long balance;
+
+        Account(long balance) {
+            this.balance = balance;
+        }
+    }
+
+    private final Index<Account> accounts = new Index<>(31);
+    private final Line<Transfer> incoming = new Line<>();
+    private final Avl<Long> ids = new Avl<>();
+    private final Avl<Transfer> history = new Avl<>();
+    private final List<Transfer> pending = new ArrayList<>();
+    private final RiskModel model;
+    private final String[] recent = new String[7];
+    private int cursor;
+
+    public Ledger(RiskModel model) {
+        this.model = Objects.requireNonNull(model);
+    }
+
+    public void open(String name, long cents) {
+        if (name.isBlank() || cents < 0) throw new IllegalArgumentException("Invalid account");
+        accounts.put(name, new Account(cents));
+    }
+
+    public long balance(String name) {
+        var account = accounts.get(name);
+        if (account == null) throw new IllegalArgumentException("Unknown account");
+        return account.balance;
+    }
+
+    public List<Transfer> incoming() {
+        var copy = new ArrayList<Transfer>();
+        incoming.visit(copy::add);
+        return List.copyOf(copy);
+    }
+
+    public List<Transfer> history() {
+        var copy = new ArrayList<Transfer>();
+        history.visit(copy::add);
+        return List.copyOf(copy);
+    }
+
+    public Graph graph() {
+        return new Graph(pending);
+    }
+
+    public void submit(Transfer transfer) {
+        if (transfer.status() != INCOMING)
+            throw new IllegalArgumentException("Expected incoming transfer");
+        if (ids.find(transfer.id()) != null)
+            throw new IllegalArgumentException("Duplicate transfer ID");
+        ids.insert(transfer.id());
+        incoming.enqueue(transfer);
+    }
+
+    private String error(Transfer t) {
+        var sender = accounts.get(t.from());
+        var receiver = accounts.get(t.to());
+        if (sender == null || receiver == null) return "Unknown account";
+        if (sender == receiver) return "Self transfer";
+        if (t.cents() <= 0) return "Non-positive amount";
+        if (sender.balance < t.cents()) return "Insufficient balance";
+        if (Long.MAX_VALUE - receiver.balance < t.cents()) return "Receiver overflow";
+        return "";
+    }
+
+    public record Review(Transfer transfer, String reason) {}
+
+    public Review process() {
+        if (incoming.peek() == null) return null;
+        if (pending.size() == Graph.LIMIT)
+            throw new IllegalStateException("Settle pending transfers first");
+        var transfer = incoming.dequeue();
+        String reason = error(transfer);
+        if (!reason.isEmpty()) {
+            var rejected = transfer.with(REJECTED, 0);
+            history.insert(rejected);
+            return new Review(rejected, reason);
+        }
+        int frequency = 0;
+        for (String name : recent) if (transfer.from().equals(name)) frequency++;
+        recent[cursor] = transfer.from();
+        cursor = (cursor + 1) % recent.length;
+        var scored = transfer.with(PENDING, model.probability(transfer.cents(), frequency));
+        pending.add(scored);
+        return new Review(scored, "");
+    }
+
+    public List<Transfer> settle(Graph snapshot, int mask) {
+        if (!pending.equals(snapshot.vertices()))
+            throw new IllegalArgumentException("Stale transaction snapshot");
+        // Rebuild locks and validate all balances before changing any account.
+        var selected = graph().batch(mask);
+        if (selected.isEmpty()) throw new IllegalArgumentException("Empty batch");
+        for (var t : selected) {
+            String reason = error(t);
+            if (!reason.isEmpty()) throw new IllegalStateException(reason);
+        }
+        var settled = new ArrayList<Transfer>();
+        for (var t : selected) {
+            accounts.get(t.from()).balance -= t.cents();
+            accounts.get(t.to()).balance += t.cents();
+            var done = t.with(SETTLED, t.risk());
+            history.insert(done);
+            settled.add(done);
+        }
+        pending.removeAll(selected);
+        // A competing debit can invalidate a deferred request.
+        for (var t : List.copyOf(pending)) {
+            if (!error(t).isEmpty()) {
+                pending.remove(t);
+                history.insert(t.with(REJECTED, t.risk()));
+            }
+        }
+        return List.copyOf(settled);
+    }
+}
