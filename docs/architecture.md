@@ -1,7 +1,7 @@
 # Architecture
 
 QUEST runs as one desktop process. There is no persistent state. Closing it
-discards the ledger. The fixed transaction generator, classifier training
+discards the ledger. The seeded generator, classifier training
 and experiment seeds support repeatable runs. A clock measures operations
 but never determines a priority, a training label or a transfer timestamp.
 
@@ -14,11 +14,12 @@ but never determines a priority, a training label or a transfer timestamp.
 | quest.finance | Synthetic input, account ownership, validation, atomic settlement and terminal history |
 | quest.statistics | Two-feature logistic regression and holdout evaluation |
 | quest.optimisation | Graph snapshots and classical independent-set solvers |
-| quest.quantum | State vector, diagonal cost, parameter search and readout |
-| quest.benchmark | Isolated workloads, timings and console entry point |
+| quest.quantum | State vector, circuit editing, diagonal cost, parameter search and readout |
+| quest.benchmark | Lookup and scheduling studies, timing distributions and console entry point |
 | quest.ui | JavaFX lifecycle, session, navigation, interaction and plots |
 
-The core has no dependency on JavaFX. The tests can run without a display.
+The core has no dependency on JavaFX. JUnit runs without a display.
+The separate desktop test starts a real stage and requires a display.
 
 ```mermaid
 classDiagram
@@ -26,6 +27,7 @@ classDiagram
     class Session
     class Ledger {
         +submit(Transfer)
+        +error(String, String, long) String
         +process() Review
         +graph() Graph
         +settle(Graph, int) Settlement
@@ -40,6 +42,8 @@ classDiagram
     }
     class Graph {
         +independent(int) boolean
+        +bfs(int) List
+        +dfs(int) List
         +weight(int) int
         +batch(int) List
     }
@@ -47,12 +51,32 @@ classDiagram
         +greedy(Graph) Result
         +exact(Graph) Result
     }
+    class Circuit {
+        +flipInput(int)
+        +append(Gate, int, int, double)
+        +execute() State
+        +undo()
+        +reset()
+    }
+    class Playback {
+        +start(int, IntConsumer)
+        +clear()
+    }
     Quest *-- Session
     Quest *-- Command
     Quest *-- Network
     Quest *-- Explorer
     Quest *-- QuantumLab
     Quest *-- BenchmarkLab
+    Command --> Session
+    Network --> Session
+    QuantumLab --> Session
+    Explorer *-- Playback
+    Network *-- Playback
+    Explorer ..> Index
+    Explorer ..> Line
+    Explorer ..> Avl
+    Explorer ..> MaxHeap
     Session *-- Ledger
     Session *-- Workload
     Ledger *-- Index : accounts
@@ -67,7 +91,15 @@ classDiagram
     Qaoa *-- Cost
     Qaoa ..> State
     QuantumLab ..> Qaoa
+    QuantumLab *-- Playground
+    Playground *-- Circuit
+    Circuit ..> State
     BenchmarkLab ..> Benchmarks
+    Benchmarks ..> Schedulers
+    Benchmarks ..> Qaoa
+    Network ..> Job
+    QuantumLab ..> Job
+    BenchmarkLab ..> Job
 ```
 
 ## Transaction lifecycle
@@ -76,13 +108,20 @@ classDiagram
 stateDiagram-v2
     [*] --> Incoming : reserve new ID
     Incoming --> Pending : validate and score
-    Incoming --> Rejected : invalid account, amount or capacity
+    Incoming --> Rejected : failed account or balance checks
     Pending --> Pending : deferred and still valid
     Pending --> Settled : validated independent batch
     Pending --> Rejected : balance invalidated by earlier settlement
     Settled --> [*]
     Rejected --> [*]
 ```
+
+The command form accepts existing accounts, a positive decimal with at most
+two fractional digits and a priority from 1 to 100. It checks capacity,
+converts to minor units exactly and calls the ledger's validation method
+before requesting an ID. A form error leaves the session intact. Capacity
+is backpressure. The desktop limits incoming plus pending to 20. A full
+pending graph causes the core to leave the next incoming transfer queued.
 
 A duplicate submission fails before queue insertion. A rejected request
 consumes its ID and receives a history entry. Neither outcome moves money.
@@ -100,7 +139,10 @@ It never changes a priority, a graph edge or the settlement decision.
 
 ```mermaid
 flowchart LR
-    Q[Incoming FIFO] --> V[Review and score]
+    S[Seeded generator] --> I[Workload identity and timestamp]
+    F[Checked manual input] --> I
+    I --> Q[Incoming FIFO]
+    Q --> V[Review and score]
     V --> P[Pending snapshots]
     P --> G[Shared-account graph]
     G --> H[Heap greedy]
@@ -116,11 +158,13 @@ flowchart LR
     L --> P
 ```
 
-An integer mask belongs to a particular ordered snapshot. Reordering,
-adding or removing pending entries makes the old proposal stale. Settlement
-compares the pending records, rebuilds locks, rejects unknown bits, conflicts
-and empty batches, then checks every selected balance before the first
-write. Disjoint accounts make each check sufficient for the whole commit.
+An integer mask belongs to one ordered, immutable graph snapshot. The
+ledger caches its graph and invalidates it after account creation, enqueue,
+review and settlement. Reset creates a fresh ledger. Settlement requires
+the exact live graph object, so identical values in a replay cannot
+authorise a stale action. It rebuilds locks from pending records, rejects
+unknown bits, conflicts and empty batches, then checks every selected
+balance before the first write. Disjoint accounts make each check sufficient for the whole commit.
 The same mask indexes a prefix of the full graph when the lab uses fewer
 qubits than pending requests. Remaining transfers are rechecked afterwards.
 
@@ -128,15 +172,29 @@ qubits than pending requests. Remaining transfers are rechecked afterwards.
 
 The JavaFX thread owns the interactive ledger. Training occurs in
 `Application.init`. Worker tasks receive immutable snapshots or create their
-own ledgers. They never settle money. JavaFX publishes progress and result
+own ledgers. Settlement always runs on the owning thread. JavaFX publishes progress and result
 callbacks on the application thread. The user can cancel long searches
 and benchmark series. These operations check interruption between units
 of work. No blocking wait occurs in an event handler.
+
+Changing a laboratory input cancels any active search in that view and
+clears the old comparison. Editing the prefix
+changes the transfer mapping immediately. The completed result owns its
+search seed, layers and shot count. The settlement button captures the
+result and its original full snapshot. An old button has no authority
+after replacement. Switching pages or modes detaches completion handlers
+and interrupts the worker. The circuit playground has no ledger reference.
 
 The structure explorer mutates isolated instances of the same classes.
 This keeps demonstrations of deletion and extraction independent of the
 financial state. The network and quantum views use the session's actual
 pending graph. A previous batch shows the graph before settlement.
+
+The explorer freezes a bounded drawing at each operation callback. Network
+playback uses the traversal order with copies of the real queue or recursive
+path. A JavaFX timeline chooses frames. Rewinding changes only the cursor.
+Detaching the controls pauses playback and a new operation discards the old
+recording. Restore examples starts again with the original four structures.
 
 ## Boundaries
 
