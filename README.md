@@ -17,7 +17,19 @@ scores 25. Exhaustive search finds a batch worth 31. The quantum laboratory
 lets you inspect how a simulated circuit distributes probability across
 all 256 masks, including configurations that cannot settle.
 
-![Executed quantum circuit and probability inspection](assets/screens/quantum-wide.png)
+![Three-qubit GHZ preparation, amplitudes and sampled measurements](assets/screens/playground.png)
+
+## What's new in 1.1.0
+
+- Build a circuit on up to four wires, run the Bell, GHZ, superposition
+  and interference examples, and compare exact probabilities with repeated
+  [measurements](docs/quantum-simulation.md#circuit-playground).
+- Step through actual probing, queue, heap and AVL operations. Follow the
+  [BFS queue](assets/screens/traversal.png) or DFS path on the lock graph.
+- Queue a [custom synthetic transfer](assets/screens/transfer.png) or try
+  the three-transfer example where greedy scores 9 and exact scores 12.
+- Inspect [lookup distributions](assets/screens/indices.png) at two load
+  factors, and compare three QAOA search seeds on each fixed graph.
 
 ## Run
 
@@ -47,16 +59,19 @@ For a quick start, click **Process queue**, open **Network Visualiser**
 and choose **Exact**. In **Quantum Laboratory**, run QAOA with the
 defaults before settling a batch. Follow the
 [five-minute demonstration](docs/demonstration.md) for expected results.
+Use Ctrl+1 through Ctrl+5 for direct navigation.
 
 ## Workspace
 
 | View | What to inspect |
 | --- | --- |
-| [Command Centre](assets/screens/command.png) | FIFO review, per-transfer probability, synthetic balances, latency, settlement and recent history |
-| [Structure Explorer](assets/screens/explorer.png) | Probing and tombstones, queue links, heap indices and AVL rotations in isolated examples |
-| [Network Visualiser](assets/screens/network.png) | Shared endpoints, component traversal, greedy and exact masks, previous settlement |
-| [Quantum Laboratory](assets/screens/quantum.png) | Executed layers, angle search, complex amplitudes, sampled counts, feasibility and gaps |
-| [Benchmark Laboratory](assets/screens/benchmark.png) | Seeded lookup, FIFO, ledger and solver measurements with separate warm-ups |
+| [Command Centre](assets/screens/command.png) | Manual and generated transfers, FIFO review, anomaly scores, balances and settlement |
+| [Structure Explorer](assets/screens/explorer.png) | Step, rewind and play recorded probes, queue links, heap movements and AVL rotations |
+| [Network Visualiser](assets/screens/network.png) | Shared endpoints, animated traversal, greedy and exact masks, previous settlement |
+| [Quantum Laboratory](assets/screens/quantum.png) | Circuit Playground and Settlement Optimisation with a [detailed comparison](assets/screens/comparison.png) |
+| [Benchmark Laboratory](assets/screens/benchmark.png) | Multi-seed results, hit and miss queries, dispersion and [solver timings](assets/screens/timings.png) |
+
+![Settlement circuit, angle search and measurement inspector](assets/screens/quantum-wide.png)
 
 ## Design
 
@@ -66,11 +81,14 @@ A logistic regression trained on synthetic data assigns an advisory score.
 Each pair of transactions sharing an endpoint forms an edge. The heap
 scheduler, exhaustive search and state-vector QAOA use the same vertex
 order and masks. JavaFX workers isolate expensive experiments from
-interactive settlement.
+interactive settlement. Under these endpoint locks, independent batches
+correspond to [weighted matchings](docs/algorithms.md#why-the-same-problem-is-a-matching).
+Enumeration gives a transparent reference for small graphs. Polynomial
+matching algorithms exist for this model.
 
 ## Verification
 
-`mvn clean verify` runs the headless JUnit suite. GitHub Actions also runs
+`mvn clean verify` runs the 45-test headless JUnit suite. GitHub Actions also runs
 a separate JavaFX smoke test on a virtual display. See the
 [developer guide](docs/codebase-guide.md#reproduction-and-maintenance)
 for local screenshots and test instructions.
@@ -95,10 +113,11 @@ java -cp target/classes quest.benchmark.Benchmarks
 ## Limits and licensing
 
 State is volatile. Reset or exit discards the simulation. A snapshot has
-at most 20 transactions. The simulator allows 16 qubits, and QAOA uses
-at most 10 qubits, four layers and 8,192 shots. Only exhaustive search
-certifies optimality. Simulation runs on a classical processor. The
-synthetic classifier has no demonstrated real-world fraud-detection
-reliability. Desktop verification covers Linux x86-64.
+at most 20 transactions. The editor allows 1–4 qubits and 12 gates. The
+state vector supports up to 16 qubits. QAOA uses
+at most 10 qubits, four layers and 8,192 shots. Of the included solvers,
+only enumeration certifies optimality. Simulation runs on a classical
+processor. The synthetic classifier has no demonstrated real-world
+fraud-detection reliability. Desktop verification covers Linux x86-64.
 
 No software licence has been selected for QUEST.
