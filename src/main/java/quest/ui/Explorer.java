@@ -236,7 +236,7 @@ final class Explorer {
                                 label(message, "cyan")),
                         label(
                                 "Isolated examples   /   integer keys 1–999   /   graph traversal"
-                                    + " in Network Visualiser",
+                                        + " in Network Visualiser",
                                 "muted"));
         reveal(plot);
         return body;
