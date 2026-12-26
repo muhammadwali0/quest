@@ -21,6 +21,62 @@ public final class DesktopSmoke {
         box.getSelectionModel().select(index);
     }
 
+    private static DialogPane form() {
+        return javafx.stage.Window.getWindows().stream()
+                .map(w -> w.getScene().getRoot())
+                .filter(DialogPane.class::isInstance)
+                .map(DialogPane.class::cast)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static void confirm() {
+        var form = form();
+        var submit =
+                form.getButtonTypes().stream()
+                        .filter(t -> t.getButtonData().isDefaultButton())
+                        .findFirst()
+                        .orElseThrow();
+        ((Button) form.lookupButton(submit)).fire();
+    }
+
+    private static void manualTransfers() throws Exception {
+        press("New transfer");
+        capture("transfer", () -> form().getScene());
+        fx(
+                () -> {
+                    var amount = (TextField) form().lookup("#amount");
+                    amount.setText("-25.99");
+                    confirm();
+                    if (form().lookupAll(".label").stream()
+                            .noneMatch(
+                                    n ->
+                                            n instanceof Label l
+                                                    && l.getText().contains("Enter an amount")))
+                        throw new AssertionError("Missing form validation");
+                    amount.setText("25.99");
+                    ((TextField) form().lookup("#priority")).setText("100");
+                });
+        fx(DesktopSmoke::confirm);
+        expect("T9 queued");
+        press("Process queue", "Settle greedy");
+        expect("4,974.01");
+        expect("5,025.99");
+        expect("SETTLED");
+        press("New transfer");
+        fx(
+                () -> {
+                    ((CheckBox) form().lookup("#preset")).fire();
+                    confirm();
+                });
+        expect("Three transfers queued");
+        press("Process queue", "Network Visualiser");
+        expect("Score 9");
+        press("Exact");
+        expect("Score 12");
+        press("Command Centre", "Reset");
+    }
+
     private static void experimentState() throws Exception {
         fx(
                 () -> {
@@ -104,13 +160,18 @@ public final class DesktopSmoke {
     }
 
     private static void capture(String name) throws Exception {
+        capture(name, () -> scene);
+    }
+
+    private static void capture(String name, java.util.function.Supplier<Scene> source)
+            throws Exception {
         Thread.sleep(900);
         var file = Path.of("target", "screens", name + ".png");
         Files.createDirectories(file.getParent());
         var capture =
                 new FutureTask<BufferedImage>(
                         () -> {
-                            var image = scene.snapshot(null);
+                            var image = source.get().snapshot(null);
                             int w = (int) image.getWidth(), h = (int) image.getHeight();
                             int[] pixels = new int[w * h];
                             image.getPixelReader()
@@ -151,6 +212,7 @@ public final class DesktopSmoke {
                         window.setWidth(1366);
                         window.setHeight(768);
                     });
+            manualTransfers();
             press("Review one");
             expect("1 reviewed");
             press("Reset", "Process queue");

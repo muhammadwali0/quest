@@ -28,13 +28,17 @@ public final class Workload {
     public Transfer next() {
         int from = random.nextInt(ACCOUNTS);
         int to = (from + random.nextInt(1, ACCOUNTS)) % ACCOUNTS;
+        return create(name(from), name(to), random.nextInt(100, 100001), random.nextInt(1, 11));
+    }
+
+    public Transfer create(String from, String to, long cents, int priority) {
         return new Transfer(
                 ++sequence,
-                name(from),
-                name(to),
-                random.nextInt(100, 100001),
+                from,
+                to,
+                cents,
                 Instant.EPOCH.plusSeconds(sequence),
-                random.nextInt(1, 11),
+                priority,
                 0,
                 Transfer.Status.INCOMING);
     }
