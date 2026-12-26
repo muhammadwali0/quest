@@ -25,4 +25,20 @@ class SessionTest {
         assertEquals(0, session.batches);
         assertEquals(0, session.reviewRate);
     }
+
+    @Test
+    void oldSnapshotsCannotSettleEvenWhenValuesRepeat() {
+        var session = new Session(new RiskModel(27));
+        session.process(8);
+        var before = session.ledger.graph();
+        session.reset();
+        session.process(8);
+        var replay = session.ledger.graph();
+        assertEquals(before.vertices(), replay.vertices());
+        assertThrows(IllegalArgumentException.class, () -> session.settle(before, 1));
+        session.generate();
+        assertThrows(IllegalArgumentException.class, () -> session.settle(replay, 1));
+        assertEquals(500000, session.ledger.balance("AC-111"));
+        assertTrue(session.ledger.history().isEmpty());
+    }
 }

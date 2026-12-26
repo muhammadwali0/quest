@@ -89,6 +89,7 @@ public final class Quest extends Application {
         params.setFill(Color.TRANSPARENT);
         stage.getIcons().add(logo().snapshot(params, new WritableImage(36, 36)));
         home.fire();
+        stage.setOnHidden(e -> Job.cancel());
         stage.show();
     }
 
@@ -99,6 +100,7 @@ public final class Quest extends Application {
         navigation.getChildren().add(nav);
         nav.setOnAction(
                 e -> {
+                    Job.cancel();
                     if (active != null) active.getStyleClass().remove("active");
                     active = nav;
                     nav.getStyleClass().add("active");

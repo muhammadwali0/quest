@@ -25,10 +25,23 @@ final class QuantumLab {
     private Graph snapshot, problem;
     private Comparison result;
     private int inspected;
-    private boolean busy;
+    private boolean updating;
 
     QuantumLab(Session session) {
         this.session = session;
+        size.setId("qubits");
+        depth.setId("depth");
+        shots.setId("shots");
+        seed.setId("seed");
+        for (var input : List.of(size, depth, shots, seed))
+            input.valueProperty()
+                    .addListener(
+                            (obs, old, value) -> {
+                                if (!updating && value != null) {
+                                    result = null;
+                                    view();
+                                }
+                            });
     }
 
     private ComboBox<Integer> choice(int initial, Integer... values) {
@@ -39,14 +52,15 @@ final class QuantumLab {
     }
 
     Node view() {
-        if (busy) return body;
         var current = session.ledger.graph();
-        if (snapshot == null || !snapshot.vertices().equals(current.vertices())) {
+        if (snapshot != current) {
+            updating = true;
             snapshot = current;
             result = null;
             size.getItems().clear();
             for (int n = 1; n <= Math.min(Cost.LIMIT, current.size()); n++) size.getItems().add(n);
             size.setValue(Math.min(current.size(), Cost.LIMIT));
+            updating = false;
         }
         if (current.size() == 0) {
             var incoming = session.ledger.incoming();
@@ -70,6 +84,7 @@ final class QuantumLab {
                                             })));
             return body;
         }
+        problem = new Graph(snapshot.vertices().subList(0, size.getValue()));
         var controls =
                 row(
                         label("Qubits", "muted"),
@@ -93,14 +108,15 @@ final class QuantumLab {
                                             "The search evaluates 96 angle sets. Cost evolution"
                                                     + " uses shared-account penalties.",
                                             "muted"),
-                                    mapping(current, Math.min(current.size(), Cost.LIMIT))));
+                                    mapping(problem)));
         }
         return body;
     }
 
-    private Node mapping(Graph graph, int n) {
+    private Node mapping(Graph graph) {
         var inputs = new VBox(12);
-        for (int i = 0; i < n; i++) {
+        inputs.setId("mapping");
+        for (int i = 0; i < graph.size(); i++) {
             var t = graph.vertex(i);
             inputs.getChildren()
                     .add(
@@ -122,10 +138,10 @@ final class QuantumLab {
     private int runSeed;
 
     private void run(HBox controls) {
-        busy = true;
         int p = depth.getValue(), count = shots.getValue();
-        runSeed = seed.getValue();
-        problem = new Graph(snapshot.vertices().subList(0, size.getValue()));
+        int randomSeed = seed.getValue();
+        runSeed = randomSeed;
+        var input = problem;
         result = null;
         body.getChildren().setAll(controls);
         Job.start(
@@ -133,17 +149,15 @@ final class QuantumLab {
                 Qaoa.TRIALS,
                 progress ->
                         new Comparison(
-                                Schedulers.greedy(problem),
-                                Schedulers.exact(problem),
-                                new Qaoa(problem).run(p, count, runSeed, progress)),
+                                Schedulers.greedy(input),
+                                Schedulers.exact(input),
+                                new Qaoa(input).run(p, count, randomSeed, progress)),
                 comparison -> {
                     result = comparison;
                     inspected = result.quantum.candidate().orElse(0);
-                    busy = false;
                     view();
                 },
                 () -> {
-                    busy = false;
                     view();
                 });
     }
@@ -151,6 +165,8 @@ final class QuantumLab {
     private void render() {
         var g = result.greedy;
         var q = result.quantum;
+        var origin = snapshot;
+        var executed = result;
 
         var e = result.exact;
         int n = problem.size();
@@ -245,7 +261,8 @@ final class QuantumLab {
                                     "Settle sampled batch",
                                     "primary",
                                     () -> {
-                                        session.settle(snapshot, q.candidate().getAsInt());
+                                        if (executed == result && origin == session.ledger.graph())
+                                            session.settle(origin, q.candidate().getAsInt());
                                         view();
                                     }));
         body.getChildren()
