@@ -53,6 +53,11 @@ jobs:
           tar -xzf "$file" -C target/extracted
           cmp "target/$jar.jar" "target/extracted/QUEST/lib/app/$jar.jar"
           test -z "$(find target/extracted/QUEST -xtype l -print -quit)"
+      - name: Install the X11 window inspector
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends x11-utils
+          command -v xwininfo
       - name: Exercise JavaFX and check the packaged window
         run: |
           fx=$(printf '%s:' ~/.m2/repository/org/openjfx/javafx-{base,graphics,controls}/27.0.1/*-linux.jar)
