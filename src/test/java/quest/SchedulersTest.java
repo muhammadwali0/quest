@@ -35,6 +35,30 @@ class SchedulersTest {
     }
 
     @Test
+    void lineGraphMatchesParallelAndReversedTransfers() {
+        var graph =
+                new Graph(
+                        List.of(
+                                tx(1, "A", "B", 2),
+                                tx(2, "B", "A", 7),
+                                tx(3, "A", "B", 4),
+                                tx(4, "C", "D", 3),
+                                tx(5, "D", "A", 1)));
+        assertEquals(0b10110, graph.neighbours(0));
+        assertEquals(0b01010, exact(graph).mask());
+        assertEquals(10, exact(graph).objective());
+        for (int mask = 0; mask <= graph.all(); mask++) {
+            var accounts = new HashSet<String>();
+            for (int i = 0; i < graph.size(); i++)
+                if ((mask & (1 << i)) != 0) {
+                    accounts.add(graph.vertex(i).from());
+                    accounts.add(graph.vertex(i).to());
+                }
+            assertEquals(accounts.size() == 2 * Integer.bitCount(mask), graph.independent(mask));
+        }
+    }
+
+    @Test
     void generatedReference() {
         for (int seed = 0; seed < 40; seed++) {
             var g = new Graph(new Workload(seed).generate(9));
