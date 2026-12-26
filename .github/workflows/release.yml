@@ -1,0 +1,101 @@
+name: Linux release
+on:
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - pom.xml
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+      - run: mvn -B -ntp clean verify
+      - name: Check JavaFX modules
+        run: |
+          curl --fail --location --retry 3 --output target/javafx.zip \
+            https://download2.gluonhq.com/openjfx/27.0.1/openjfx-27.0.1_linux-x64_bin-jmods.zip
+          echo '323ceb45b938485f6921d7c31c994cc649adb1f75b16192580ff84a3119694ba  target/javafx.zip' | sha256sum -c -
+          unzip -q target/javafx.zip -d target
+      - name: Package and verify the extracted image
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          jar=$(basename target/quest-*.jar .jar)
+          version=${jar#quest-}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          mkdir -p target/input target/image target/extracted
+          cp "target/$jar.jar" target/input/
+          jpackage --type app-image --name QUEST --app-version "$version" \
+            --input target/input --dest target/image --main-jar "$jar.jar" \
+            --main-class quest.ui.Quest --icon assets/quest.png \
+            --module-path "target/javafx-jmods-27.0.1:$JAVA_HOME/jmods" --add-modules javafx.controls \
+            --java-options '--add-modules=javafx.controls' --java-options '--enable-native-access=javafx.graphics'
+          file="QUEST-$version-linux-x64.tar.gz"
+          tar -C target/image -czf "$file" QUEST
+          sha256sum "$file" > "$file.sha256"
+          sha256sum -c "$file.sha256"
+          tar -xzf "$file" -C target/extracted
+          cmp "target/$jar.jar" "target/extracted/QUEST/lib/app/$jar.jar"
+          test -z "$(find target/extracted/QUEST -xtype l -print -quit)"
+      - name: Exercise JavaFX and check the packaged window
+        run: |
+          fx=$(printf '%s:' ~/.m2/repository/org/openjfx/javafx-{base,graphics,controls}/27.0.1/*-linux.jar)
+          xvfb-run -a -s '-screen 0 2048x1200x24' java \
+            --module-path "${fx%:}" --add-modules javafx.controls --enable-native-access=javafx.graphics \
+            -cp target/classes:target/test-classes quest.ui.DesktopSmoke
+          xvfb-run -a bash -eu <<'CHECK'
+          target/extracted/QUEST/bin/QUEST &
+          app=$!
+          trap 'kill "$app" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            kill -0 "$app"
+            if xwininfo -root -tree | grep -Fq 'QUEST  /  Settlement engine'; then exit 0; fi
+            sleep 1
+          done
+          echo "The packaged window did not appear" >&2
+          exit 1
+          CHECK
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: verified-image
+          path: QUEST-*-linux-x64.tar.gz*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-image
+      - name: Attach the verified image to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="QUEST-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"
+          sha256sum -c "$file.sha256"
+          gh release create "$GITHUB_REF_NAME" "$file" "$file.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "QUEST ${GITHUB_REF_NAME#v}" --notes "Linux x86-64 application image with Java 27."
