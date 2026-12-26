@@ -13,6 +13,27 @@ import java.util.*;
 import java.util.function.*;
 
 final class QuantumLab {
+    private final Playground playground = new Playground();
+    private final VBox modes = new VBox(12);
+    private boolean editing;
+
+    Node page() {
+        var tabs = row(mode("Settlement Optimisation", false), mode("Circuit Playground", true));
+        modes.getChildren().setAll(tabs, editing ? playground.view() : view());
+        return modes;
+    }
+
+    private Button mode(String title, boolean editor) {
+        return button(
+                title,
+                editing == editor ? "primary" : "quiet",
+                () -> {
+                    Job.cancel();
+                    editing = editor;
+                    page();
+                });
+    }
+
     private record Comparison(
             Schedulers.Result greedy, Schedulers.Result exact, Qaoa.Result quantum) {}
 
