@@ -63,7 +63,7 @@ public final class Quest extends Application {
                 navigation,
                 space,
                 label("   ●   Local simulation", "cyan"),
-                label("   JDK 27    /    v1.0.0", "muted"));
+                label("   JDK 27    /    v1.1.0", "muted"));
         rail.getStyleClass().add("rail");
         rail.setMinWidth(Region.USE_PREF_SIZE);
         scroll.setFitToWidth(true);

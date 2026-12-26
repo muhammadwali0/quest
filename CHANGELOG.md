@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.1.0 — 26 December 2026
+
+### Added
+
+- Circuit Playground with editable basis inputs, six gates, four presets,
+  complex amplitudes and reproducible measurement histograms.
+- Step, play, pause, rewind and speed controls for hash probes, queue links,
+  heap adjustments, AVL rotations and graph traversal.
+- Manual synthetic transfers with exact amount parsing and a three-transfer
+  example where the greedy scheduler misses the optimum.
+- Larger hit and miss studies, two hash occupancies, timing dispersion
+  and three-seed QAOA comparisons on identical graphs.
+- Keyboard shortcuts, compact navigation, adaptive vector drawings and a
+  Linux x86-64 packaging workflow with an extracted-window check.
+
+### Fixed
+
+- Keep the qubit map in sync with the selected prefix. Invalidate obsolete
+  results on configuration or ledger changes. Interrupt work on navigation.
+- Reject stale settlement snapshots even if a reset recreates the same
+  transfers. Keep the settlement candidate independent of basis inspection.
+- Prevent clipping of longer navigation labels with wider system fonts.
+
+### Verification and documentation
+
+- Expanded to 45 headless tests and a separate JavaFX desktop run covering
+  1366×768, 1920×1080 and compact navigation.
+- Documented the weighted matching equivalence, measurement boundaries,
+  observed results, circuit conventions and manual release fallback.
+
 ## 1.0.0 — 26 December 2026
 
 Initial release of the offline synthetic transaction engine.
