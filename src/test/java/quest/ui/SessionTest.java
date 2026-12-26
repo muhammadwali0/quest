@@ -23,6 +23,6 @@ class SessionTest {
         session.reset();
         assertEquals(first, session.ledger.incoming());
         assertEquals(0, session.batches);
-        assertTrue(session.rates.isEmpty());
+        assertEquals(0, session.reviewRate);
     }
 }

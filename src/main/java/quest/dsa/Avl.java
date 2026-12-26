@@ -1,5 +1,7 @@
 package quest.dsa;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -65,6 +67,20 @@ public final class Avl<T extends Comparable<T>> {
 
     public void visit(Consumer<T> action) {
         if (root != null) root.visit(action);
+    }
+
+    public List<T> largest(int limit) {
+        if (limit < 0) throw new IllegalArgumentException("Negative limit");
+        var result = new ArrayList<T>(Math.min(limit, size));
+        collect(root, limit, result);
+        return List.copyOf(result);
+    }
+
+    private void collect(Node<T> node, int limit, List<T> result) {
+        if (node == null || result.size() >= limit) return;
+        collect(node.right, limit, result);
+        if (result.size() < limit) result.add(node.value);
+        collect(node.left, limit, result);
     }
 
     public T find(T value) {

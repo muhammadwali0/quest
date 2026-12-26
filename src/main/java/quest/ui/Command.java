@@ -40,7 +40,7 @@ final class Command {
     Node view() {
         var graph = session.ledger.graph();
         var queue = session.ledger.incoming();
-        var history = session.ledger.history();
+        int terminal = session.ledger.terminalCount();
         var greedy = Schedulers.greedy(graph);
         var bar =
                 row(
@@ -71,24 +71,19 @@ final class Command {
                                 }));
         var all = new ArrayList<>(graph.vertices());
         all.addAll(queue);
-        var completed = history.reversed();
-        all.addAll(completed.subList(0, Math.min(12, history.size())));
+        all.addAll(session.ledger.recentHistory(12));
         var focus = all.stream().filter(t -> t.id() == selected).findFirst().orElse(all.getFirst());
         long alerts = graph.vertices().stream().filter(t -> t.risk() >= .5).count();
         var metrics =
                 columns(
                         metric("Incoming", queue.size() + "", "linked queue"),
                         metric("Pending", graph.size() + "", alerts + " flagged"),
-                        metric(
-                                "Settled batches",
-                                "" + session.batches,
-                                history.size() + " terminal"),
+                        metric("Settled batches", "" + session.batches, terminal + " terminal"),
                         metric(
                                 "Review rate",
-                                session.rates.isEmpty()
+                                session.reviewRate == 0
                                         ? "—"
-                                        : String.format(
-                                                Locale.ROOT, "%,.0f", session.rates.getLast()),
+                                        : String.format(Locale.ROOT, "%,.0f", session.reviewRate),
                                 "requests / s"),
                         metric(
                                 "Mean latency",

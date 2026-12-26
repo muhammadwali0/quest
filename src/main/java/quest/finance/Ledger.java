@@ -54,6 +54,14 @@ public final class Ledger {
         return List.copyOf(copy);
     }
 
+    public int terminalCount() {
+        return history.size();
+    }
+
+    public List<Transfer> recentHistory(int limit) {
+        return history.largest(limit);
+    }
+
     public Graph graph() {
         return new Graph(pending);
     }
@@ -100,7 +108,9 @@ public final class Ledger {
         return new Review(scored, "");
     }
 
-    public List<Transfer> settle(Graph snapshot, int mask) {
+    public record Settlement(List<Transfer> settled, List<Review> rejected) {}
+
+    public Settlement settle(Graph snapshot, int mask) {
         if (!pending.equals(snapshot.vertices()))
             throw new IllegalArgumentException("Stale transaction snapshot");
         // Rebuild locks and validate all balances before changing any account.
@@ -119,13 +129,17 @@ public final class Ledger {
             settled.add(done);
         }
         pending.removeAll(selected);
+        var rejected = new ArrayList<Review>();
         // A competing debit can invalidate a deferred request.
         for (var t : List.copyOf(pending)) {
-            if (!error(t).isEmpty()) {
+            String reason = error(t);
+            if (!reason.isEmpty()) {
                 pending.remove(t);
-                history.insert(t.with(REJECTED, t.risk()));
+                var refused = t.with(REJECTED, t.risk());
+                history.insert(refused);
+                rejected.add(new Review(refused, reason));
             }
         }
-        return List.copyOf(settled);
+        return new Settlement(List.copyOf(settled), List.copyOf(rejected));
     }
 }

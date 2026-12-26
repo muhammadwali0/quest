@@ -15,7 +15,7 @@ final class Session {
     int lastMask, batches;
     String event;
     double latency;
-    final List<Double> rates = new ArrayList<>();
+    double reviewRate;
     final List<String> log = new ArrayList<>();
 
     Session(RiskModel model) {
@@ -28,7 +28,7 @@ final class Session {
         workload = new Workload(SEED);
         previous = null;
         lastMask = batches = 0;
-        rates.clear();
+        reviewRate = 0;
         log.clear();
         latency = 0;
         generate();
@@ -55,13 +55,16 @@ final class Session {
         }
         if (done > 0) {
             latency = (System.nanoTime() - start) / 1000.0 / done;
-            rates.add(1e6 / latency);
+            reviewRate = 1e6 / latency;
             event = done + " reviewed   /   " + rejected + " rejected";
         }
     }
 
     void settle(Graph graph, int mask) {
-        var settled = ledger.settle(graph, mask);
+        var outcome = ledger.settle(graph, mask);
+        var settled = outcome.settled();
+        for (var review : outcome.rejected())
+            log.add("T" + review.transfer().id() + "  ·  " + review.reason());
         previous = graph;
         lastMask = mask;
         batches++;
