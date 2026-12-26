@@ -7,3 +7,5 @@ target/
 .settings/
 *.log
 .DS_Store
+
+/QUEST-*-linux-x64.tar.gz*
