@@ -14,6 +14,48 @@ import java.util.function.BooleanSupplier;
 import javax.imageio.ImageIO;
 
 public final class DesktopSmoke {
+    private static void select(String id, int value) {
+        var box = (ComboBox<?>) scene.lookup("#" + id);
+        int index = box.getItems().indexOf(value);
+        if (index < 0) throw new AssertionError(id);
+        box.getSelectionModel().select(index);
+    }
+
+    private static void experimentState() throws Exception {
+        fx(
+                () -> {
+                    select("qubits", 4);
+                    if (((javafx.scene.layout.VBox) scene.lookup("#mapping")).getChildren().size()
+                            != 4) throw new AssertionError("Prefix mapping");
+                    find("Run QAOA").fire();
+                    find("Cancel").fire();
+                });
+        expect("Circuit input");
+        fx(
+                () -> {
+                    select("qubits", 8);
+                    find("Run QAOA").fire();
+                    find("Command Centre").fire();
+                });
+        press("Reset", "Process queue", "Quantum Laboratory");
+        expect("Circuit input");
+        press("Run QAOA");
+        expect("Settlement comparison");
+        fx(
+                () -> {
+                    var old = find("Settle sampled batch");
+                    select("depth", 3);
+                    if (find("Settle sampled batch") != null)
+                        throw new AssertionError("Stale experiment");
+                    old.fire();
+                    select("depth", 2);
+                });
+        press("Command Centre");
+        expect("8 reviewed");
+        press("Quantum Laboratory");
+        expect("Circuit input");
+    }
+
     private static Stage window;
     private static Scene scene;
     private static final AtomicReference<Throwable> failure = new AtomicReference<>();
@@ -129,7 +171,9 @@ public final class DesktopSmoke {
             press("Network Visualiser", "T3", "BFS", "Exact");
             expect("Score 31");
             capture("network");
-            press("DFS", "Quantum Laboratory", "Run QAOA");
+            press("DFS", "Quantum Laboratory");
+            experimentState();
+            press("Run QAOA");
             expect("Settlement comparison");
             press("Inspect");
             capture("quantum");

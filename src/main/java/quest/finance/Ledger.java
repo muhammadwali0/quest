@@ -26,6 +26,7 @@ public final class Ledger {
     private final RiskModel model;
     private final String[] recent = new String[7];
     private int cursor;
+    private Graph snapshot;
 
     public Ledger(RiskModel model) {
         this.model = Objects.requireNonNull(model);
@@ -34,6 +35,7 @@ public final class Ledger {
     public void open(String name, long cents) {
         if (name.isBlank() || cents < 0) throw new IllegalArgumentException("Invalid account");
         accounts.put(name, new Account(cents));
+        snapshot = null;
     }
 
     public long balance(String name) {
@@ -63,7 +65,8 @@ public final class Ledger {
     }
 
     public Graph graph() {
-        return new Graph(pending);
+        if (snapshot == null) snapshot = new Graph(pending);
+        return snapshot;
     }
 
     public void submit(Transfer transfer) {
@@ -73,6 +76,7 @@ public final class Ledger {
             throw new IllegalArgumentException("Duplicate transfer ID");
         ids.insert(transfer.id());
         incoming.enqueue(transfer);
+        snapshot = null;
     }
 
     private String error(Transfer t) {
@@ -93,6 +97,7 @@ public final class Ledger {
         if (pending.size() == Graph.LIMIT)
             throw new IllegalStateException("Settle pending transfers first");
         var transfer = incoming.dequeue();
+        snapshot = null;
         String reason = error(transfer);
         if (!reason.isEmpty()) {
             var rejected = transfer.with(REJECTED, 0);
@@ -111,10 +116,10 @@ public final class Ledger {
     public record Settlement(List<Transfer> settled, List<Review> rejected) {}
 
     public Settlement settle(Graph snapshot, int mask) {
-        if (!pending.equals(snapshot.vertices()))
+        if (snapshot == null || snapshot != this.snapshot)
             throw new IllegalArgumentException("Stale transaction snapshot");
         // Rebuild locks and validate all balances before changing any account.
-        var selected = graph().batch(mask);
+        var selected = new Graph(pending).batch(mask);
         if (selected.isEmpty()) throw new IllegalArgumentException("Empty batch");
         for (var t : selected) {
             String reason = error(t);
@@ -129,6 +134,7 @@ public final class Ledger {
             settled.add(done);
         }
         pending.removeAll(selected);
+        this.snapshot = null;
         var rejected = new ArrayList<Review>();
         // A competing debit can invalidate a deferred request.
         for (var t : List.copyOf(pending)) {
