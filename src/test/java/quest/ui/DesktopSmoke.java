@@ -177,6 +177,26 @@ public final class DesktopSmoke {
             expect("Settlement comparison");
             press("Inspect");
             capture("quantum");
+            press("Circuit Playground", "Bell", "Sample 512");
+            expect("512 shots");
+            capture("bell");
+            press("GHZ", "Execute", "Sample 512");
+            capture("playground");
+            press(
+                    "Interference",
+                    "Reset circuit",
+                    "H",
+                    "RX",
+                    "RZ",
+                    "X",
+                    "Z",
+                    "Undo",
+                    "Execute",
+                    "Sample 512",
+                    "Sample 512");
+            expect("1,024 shots");
+            press("Bell", "CNOT", "Execute", "Settlement Optimisation");
+            expect("Settlement comparison");
             fx(
                     () -> {
                         window.setWidth(1920);
