@@ -1,0 +1,4 @@
+Row[size=16, hashNs=2847.0625, avlNs=19258.375, arrayNs=3191.3125, linkedNs=3307.0625, transfersPerSecond=2370.4648377839058, qubits=4, greedyNs=67681, exactNs=66098, qaoaNs=5248141, greedyRatio=1.0, qaoaRatio=1.0]
+Row[size=64, hashNs=864.171875, avlNs=8216.0625, arrayNs=2417.015625, linkedNs=2362.421875, transfersPerSecond=7378.70050477229, qubits=6, greedyNs=40324, exactNs=110636, qaoaNs=10005753, greedyRatio=1.0, qaoaRatio=1.0]
+Row[size=256, hashNs=1159.78515625, avlNs=5354.6953125, arrayNs=1159.4140625, linkedNs=1114.60546875, transfersPerSecond=18482.241237432256, qubits=8, greedyNs=19708, exactNs=172251, qaoaNs=19749345, greedyRatio=1.0, qaoaRatio=0.896551724137931]
+Row[size=1024, hashNs=777.94140625, avlNs=3677.9453125, arrayNs=1149.9140625, linkedNs=1105.521484375, transfersPerSecond=43520.91143668776, qubits=10, greedyNs=22051, exactNs=523137, qaoaNs=73001786, greedyRatio=1.0, qaoaRatio=0.7333333333333333]

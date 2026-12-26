@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="128" height="128" role="img" aria-label="QUEST">
+  <rect width="40" height="40" rx="8" fill="#111925"/>
+  <g transform="translate(2 2)" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M17 2 L31 10 V26 L17 34 L3 26 V10 Z" stroke="#53dfd0"/>
+    <path d="M17 10 L24 14 V22 L17 26 L10 22 V14 Z M18 19 L33 34" stroke="#ae9aff"/>
+  </g>
+</svg>
