@@ -74,7 +74,7 @@ public final class Quest extends Application {
         scene.getStylesheets().add(
                 Objects.requireNonNull(getClass().getResource("/quest.css")).toExternalForm());
         var narrow = scene.widthProperty().lessThan(1280);
-        rail.prefWidthProperty().bind(Bindings.when(narrow).then(68).otherwise(224));
+        rail.prefWidthProperty().bind(Bindings.when(narrow).then(68).otherwise(252));
         name.visibleProperty().bind(narrow.not());
         name.managedProperty().bind(name.visibleProperty());
         for (var child : rail.getChildren())
