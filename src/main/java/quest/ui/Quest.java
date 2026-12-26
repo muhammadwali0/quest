@@ -1,0 +1,100 @@
+package quest.ui;
+
+import static quest.ui.Ui.*;
+
+import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.scene.*;
+import javafx.scene.control.*;
+import javafx.scene.image.WritableImage;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.stage.Stage;
+
+import quest.statistics.RiskModel;
+
+import java.util.*;
+import java.util.function.Supplier;
+
+public final class Quest extends Application {
+    private final Map<Button, Supplier<Node>> pages = new LinkedHashMap<>();
+    private final VBox navigation = new VBox(6);
+    private final ScrollPane scroll = new ScrollPane();
+    private Session session;
+    private Button active;
+
+    @Override
+    public void init() {
+        session = new Session(new RiskModel(27));
+    }
+
+    @Override
+    public void start(Stage stage) {
+        var command = new Command(session);
+        page(
+                "Command Centre",
+                "M2 2 H9 V9 H2 Z M13 2 H20 V9 H13 Z M2 13 H9 V20 H2 Z M13 13 H20 V20 H13 Z",
+                command::view);
+        var brand = row(logo(), label("QUEST", "brand"));
+        brand.setPadding(new Insets(4, 8, 34, 8));
+        var space = new Region();
+        VBox.setVgrow(space, Priority.ALWAYS);
+        var rail =
+                new VBox(
+                        15,
+                        brand,
+                        label("   WORKSPACE", "eyebrow"),
+                        navigation,
+                        space,
+                        label("   ●   Local simulation", "cyan"),
+                        label("   JDK 27    /    v1.0.0", "muted"));
+        rail.getStyleClass().add("rail");
+        rail.setMinWidth(224);
+        rail.setPrefWidth(224);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroll.setFocusTraversable(false);
+        var root = new BorderPane(scroll, null, null, null, rail);
+        var scene = new Scene(root, 1320, 760);
+        scene.getStylesheets()
+                .add(Objects.requireNonNull(getClass().getResource("/quest.css")).toExternalForm());
+        stage.setScene(scene);
+        stage.setTitle("QUEST  /  Settlement engine");
+        stage.setMinWidth(1024);
+        stage.setMinHeight(620);
+        var params = new SnapshotParameters();
+        params.setFill(Color.TRANSPARENT);
+        stage.getIcons().add(logo().snapshot(params, new WritableImage(36, 36)));
+        pages.keySet().iterator().next().fire();
+        stage.show();
+    }
+
+    private void page(String title, String icon, Supplier<Node> content) {
+        var nav = new Button(title, path(icon, MUTED));
+        nav.getStyleClass().add("nav");
+        nav.setMaxWidth(Double.MAX_VALUE);
+        pages.put(nav, content);
+        navigation.getChildren().add(nav);
+        nav.setOnAction(
+                e -> {
+                    if (active != null) active.getStyleClass().remove("active");
+                    active = nav;
+                    nav.getStyleClass().add("active");
+                    var header =
+                            row(
+                                    label(title, "title"),
+                                    spring(),
+                                    label("SYNTHETIC   /   SEED " + Session.SEED, "eyebrow"));
+                    var body = new VBox(19, header, content.get());
+                    body.setPadding(new Insets(25, 28, 30, 28));
+                    body.setMinWidth(1040);
+                    scroll.setContent(body);
+                    scroll.setVvalue(0);
+                    reveal(body);
+                });
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
