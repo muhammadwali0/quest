@@ -102,10 +102,9 @@ final class Command {
         preset.setId("preset");
         fields.disableProperty().bind(preset.selectedProperty());
         var message = label("", "amber");
-        Runnable balance = ()
-                -> message.setText(preset.isSelected()
-                                ? "Balances and history will reset"
-                                : "Available   " + money(session.ledger.balance(from.getValue())));
+        Runnable balance = () -> message.setText(preset.isSelected()
+                ? "Balances and history will reset"
+                : "Available   " + money(session.ledger.balance(from.getValue())));
         balance.run();
         from.setOnAction(e -> balance.run());
         pane.setContent(panel(heading("New transfer", "Synthetic units"),
@@ -145,13 +144,11 @@ final class Command {
     private HBox metrics(Graph graph, int incoming) {
         int terminal = session.ledger.terminalCount();
         long alerts = graph.vertices().stream().filter(t -> t.risk() >= .5).count();
+        String rate = session.reviewRate == 0 ? "—" : String.format(Locale.ROOT, "%,.0f", session.reviewRate);
         var metrics = columns(metric("Incoming", incoming + "", "linked queue"),
                 metric("Pending", graph.size() + "", alerts + " flagged"),
                 metric("Settled batches", "" + session.batches, terminal + " terminal"),
-                metric("Review rate",
-                        session.reviewRate == 0 ? "—"
-                                                : String.format(Locale.ROOT, "%,.0f", session.reviewRate),
-                        "requests / s"),
+                metric("Review rate", rate, "requests / s"),
                 metric("Mean latency",
                         session.latency == 0 ? "—" : String.format(Locale.ROOT, "%.2f", session.latency),
                         "µs / review"));
