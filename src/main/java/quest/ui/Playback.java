@@ -11,8 +11,7 @@ import java.util.function.IntConsumer;
 
 final class Playback extends HBox {
     private int index, total;
-    private final Timeline clock =
-            new Timeline(new KeyFrame(Duration.millis(780), e -> show(index + 1)));
+    private final Timeline clock = new Timeline(new KeyFrame(Duration.millis(780), e -> show(index + 1)));
     private final Label counter = label("", "mono");
     private final Button play = button("Play", "secondary", this::play);
     private final Button pause = button("Pause", "quiet", this::pause);
@@ -30,24 +29,13 @@ final class Playback extends HBox {
         var rewind = button("Rewind", "quiet", () -> seek(0));
         hint(rewind, "Return to the first recorded step without changing the structure");
         hint(speed, "Playback speed from half to triple speed");
-        getChildren()
-                .addAll(
-                        play,
-                        pause,
-                        next,
-                        rewind,
-                        counter,
-                        spring(),
-                        label("Speed", "muted"),
-                        speed,
-                        rate);
+        getChildren().addAll(
+                play, pause, next, rewind, counter, spring(), label("Speed", "muted"), speed, rate);
         setSpacing(9);
         setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        sceneProperty()
-                .addListener(
-                        (o, old, scene) -> {
-                            if (scene == null) pause();
-                        });
+        sceneProperty().addListener((o, old, scene) -> {
+            if (scene == null) pause();
+        });
     }
 
     void start(int frames, IntConsumer render) {

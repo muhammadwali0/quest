@@ -45,15 +45,15 @@ final class Playground {
     }
 
     private void sample() {
-        for (int i = 0; i < 512; i++) counts[state.sample(random)]++;
+        for (int i = 0; i < 512; i++)
+            counts[state.sample(random)]++;
         shots += 512;
         draw();
     }
 
     private void append(Gate gate) {
         try {
-            double radians =
-                    gate == Gate.RX || gate == Gate.RZ ? Double.parseDouble(angle.getText()) : 0;
+            double radians = gate == Gate.RX || gate == Gate.RZ ? Double.parseDouble(angle.getText()) : 0;
             if (!Double.isFinite(radians)) throw new NumberFormatException();
             circuit.append(gate, target, control, radians);
             state = null;
@@ -76,22 +76,14 @@ final class Playground {
         setup.getChildren().add(spring());
         for (String name : List.of("Superposition", "Bell", "Interference", "GHZ"))
             setup.getChildren().add(button(name, "secondary", () -> load(Circuit.example(name))));
-        var destination =
-                button(
-                        "Target q" + target,
-                        "secondary",
-                        () -> {
-                            target = (target + 1) % n;
-                            draw();
-                        });
-        var source =
-                button(
-                        "Control q" + control,
-                        "secondary",
-                        () -> {
-                            control = (control + 1) % n;
-                            draw();
-                        });
+        var destination = button("Target q" + target, "secondary", () -> {
+            target = (target + 1) % n;
+            draw();
+        });
+        var source = button("Control q" + control, "secondary", () -> {
+            control = (control + 1) % n;
+            draw();
+        });
         destination.setDisable(n == 1);
         source.setDisable(n == 1);
         hint(destination, "Cycle the target wire for the next gate");
@@ -100,64 +92,47 @@ final class Playground {
         for (var gate : Gate.values()) {
             var add = button(gate.name(), "secondary", () -> append(gate));
             add.setDisable(gate == Gate.CNOT && n == 1);
-            hint(
-                    add,
-                    switch (gate) {
-                        case H -> "Hadamard";
-                        case X, Z -> "Pauli-" + gate;
-                        case CNOT -> "Controlled X from q" + control + " to q" + target;
-                        case RX, RZ -> "Rotate around " + gate.name().charAt(1) + " by θ radians";
-                    });
+            hint(add, switch (gate) {
+                case H -> "Hadamard";
+                case X, Z -> "Pauli-" + gate;
+                case CNOT -> "Controlled X from q" + control + " to q" + target;
+                case RX, RZ -> "Rotate around " + gate.name().charAt(1) + " by θ radians";
+            });
             edit.getChildren().add(add);
         }
-        var undo =
-                button(
-                        "Undo",
-                        "quiet",
-                        () -> {
-                            circuit.undo();
-                            state = null;
-                            draw();
-                        });
+        var undo = button("Undo", "quiet", () -> {
+            circuit.undo();
+            state = null;
+            draw();
+        });
         undo.setDisable(circuit.steps().isEmpty());
         var sample = button("Sample 512", "secondary", this::sample);
         sample.setDisable(state == null);
         hint(sample, "Accumulate 512 new shots from the prepared state");
         status.setText(state == null ? "Edits pending. Execute to update the state." : "");
-        var actions =
-                row(
-                        button("Execute", "primary", this::execute),
-                        sample,
-                        undo,
-                        button(
-                                "Reset circuit",
-                                "quiet",
-                                () -> {
-                                    circuit.reset();
-                                    execute();
-                                }),
-                        spring(),
-                        status);
+        var actions = row(button("Execute", "primary", this::execute),
+                sample,
+                undo,
+                button("Reset circuit",
+                        "quiet",
+                        () -> {
+                            circuit.reset();
+                            execute();
+                        }),
+                spring(),
+                status);
         body.getChildren().setAll(setup, panel(edit, new StackPane(wires()), actions));
-        body.getChildren()
-                .add(
-                        label(
-                                "Click an input bit to flip it. Gates run left to right. q0 is the"
-                                        + " rightmost bit. Sampling repeats preparation without"
-                                        + " collapse.",
-                                "muted"));
+        body.getChildren().add(label("Click an input bit to flip it. Gates run left to right. q0 is the"
+                        + " rightmost bit. Sampling repeats preparation without"
+                        + " collapse.",
+                "muted"));
         if (state != null)
-            body.getChildren()
-                    .add(
-                            panel(
-                                    heading(
-                                            "State vector",
-                                            String.format(
-                                                    Locale.ROOT,
-                                                    "Σ |α|²  %.9f    /    %,d shots",
-                                                    state.normSquared(),
-                                                    shots)),
-                                    new StackPane(histogram())));
+            body.getChildren().add(panel(heading("State vector",
+                                                 String.format(Locale.ROOT,
+                                                         "Σ |α|²  %.9f    /    %,d shots",
+                                                         state.normSquared(),
+                                                         shots)),
+                    new StackPane(histogram())));
     }
 
     private int y(int q) {
@@ -170,14 +145,10 @@ final class Playground {
             int q = i;
             plot.text("q" + i, 14, y(i), target == i ? CYAN : MUTED);
             plot.line(84, y(i), 900, y(i), target == i ? CYAN : GRID.brighter());
-            var bit =
-                    button(
-                            "|" + ((circuit.basis() >> i) & 1) + "⟩",
-                            "quiet",
-                            () -> {
-                                circuit.flipInput(q);
-                                execute();
-                            });
+            var bit = button("|" + ((circuit.basis() >> i) & 1) + "⟩", "quiet", () -> {
+                circuit.flipInput(q);
+                execute();
+            });
             bit.setTooltip(new Tooltip("Flip initial bit q" + i + " and execute again"));
             bit.relocate(30, y(i) - 18);
             plot.getChildren().add(bit);
@@ -189,24 +160,20 @@ final class Playground {
                 plot.line(x, y(step.control()), x, y, PURPLE);
                 plot.getChildren().add(new Circle(x, y(step.control()), 5, PURPLE));
             }
-            var gate =
-                    plot.block(
-                            step.gate() == Gate.CNOT ? "⊕" : step.gate().name(),
-                            x,
-                            y,
-                            44,
-                            28,
-                            step.gate() == Gate.H ? CYAN : PURPLE);
+            var gate = plot.block(step.gate() == Gate.CNOT ? "⊕" : step.gate().name(),
+                    x,
+                    y,
+                    44,
+                    28,
+                    step.gate() == Gate.H ? CYAN : PURPLE);
             String hint = step.gate() + " on q" + step.target();
             if (step.gate() == Gate.CNOT) hint += "   /   control q" + step.control();
-            if (step.gate() == Gate.RX || step.gate() == Gate.RZ)
-                hint += "   θ = " + step.radians() + " rad";
+            if (step.gate() == Gate.RX || step.gate() == Gate.RZ) hint += "   θ = " + step.radians() + " rad";
             gate.setCursor(javafx.scene.Cursor.HAND);
-            gate.setOnMouseClicked(
-                    e -> {
-                        target = step.target();
-                        draw();
-                    });
+            gate.setOnMouseClicked(e -> {
+                target = step.target();
+                draw();
+            });
             Tooltip.install(gate, new Tooltip(hint));
             x += 66;
         }
@@ -222,18 +189,15 @@ final class Playground {
         for (int i = 0; i < state.size(); i++) {
             int y = 39 + i * 27;
             plot.text(bits(i, circuit.wires()), 42, y, CYAN);
-            plot.text(
-                    String.format(Locale.ROOT, "% .5f %+.5fi", state.real(i), state.imaginary(i)),
+            plot.text(String.format(Locale.ROOT, "% .5f %+.5fi", state.real(i), state.imaginary(i)),
                     196,
                     y,
                     MUTED);
             double p = state.probability(i);
-            plot.getChildren()
-                    .addAll(
-                            rect(314, y - 5, 214, 10, GRID),
-                            rect(314, y - 5, 214 * p, 10, CYAN),
-                            rect(625, y - 5, 190, 10, GRID),
-                            rect(625, y - 5, 190.0 * counts[i] / Math.max(1, shots), 10, PURPLE));
+            plot.getChildren().addAll(rect(314, y - 5, 214, 10, GRID),
+                    rect(314, y - 5, 214 * p, 10, CYAN),
+                    rect(625, y - 5, 190, 10, GRID),
+                    rect(625, y - 5, 190.0 * counts[i] / Math.max(1, shots), 10, PURPLE));
             plot.text(pct(p), 569, y, CYAN);
             plot.text(shots == 0 ? "—" : counts[i] + "×", 860, y, PURPLE);
         }

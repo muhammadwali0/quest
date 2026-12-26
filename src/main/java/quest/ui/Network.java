@@ -39,12 +39,8 @@ final class Network {
     private Node load() {
         var live = session.ledger.graph();
         if (live.size() == 0 && !previous) {
-            body.getChildren()
-                    .setAll(
-                            noPending(
-                                    session,
-                                    "Review transfers to inspect shared-account locks.",
-                                    this::load));
+            body.getChildren().setAll(
+                    noPending(session, "Review transfers to inspect shared-account locks.", this::load));
             return body;
         }
         graph = previous ? session.previous : live;
@@ -60,38 +56,25 @@ final class Network {
     private HBox controls() {
         var bar = row();
         var items = bar.getChildren();
-        if (previous) items.add(button("Live queue", "secondary", () -> switchGraph(false)));
+        if (previous)
+            items.add(button("Live queue", "secondary", () -> switchGraph(false)));
         else {
-            items.add(
-                    button(
-                            "Greedy",
-                            algorithm.equals("Greedy") ? "primary" : "secondary",
-                            () -> choose("Greedy", greedy)));
-            items.add(
-                    button(
-                            "Exact",
-                            algorithm.equals("Exact") ? "primary" : "secondary",
-                            () -> solve(bar)));
-            if (session.previous != null)
-                items.add(button("Last batch", "quiet", () -> switchGraph(true)));
+            items.add(button("Greedy",
+                    algorithm.equals("Greedy") ? "primary" : "secondary",
+                    () -> choose("Greedy", greedy)));
+            items.add(button("Exact", algorithm.equals("Exact") ? "primary" : "secondary", () -> solve(bar)));
+            if (session.previous != null) items.add(button("Last batch", "quiet", () -> switchGraph(true)));
         }
-        items.addAll(
-                spring(),
-                hint(
-                        button("BFS", "secondary", () -> traverse(false)),
+        items.addAll(spring(),
+                hint(button("BFS", "secondary", () -> traverse(false)),
                         "Breadth-first search from the selected transfer"),
-                hint(
-                        button("DFS", "secondary", () -> traverse(true)),
+                hint(button("DFS", "secondary", () -> traverse(true)),
                         "Depth-first search from the selected transfer"));
         if (!previous)
-            items.add(
-                    button(
-                            "Settle selection",
-                            "primary",
-                            () -> {
-                                session.settle(graph, mask);
-                                switchGraph(true);
-                            }));
+            items.add(button("Settle selection", "primary", () -> {
+                session.settle(graph, mask);
+                switchGraph(true);
+            }));
         return bar;
     }
 
@@ -111,19 +94,14 @@ final class Network {
         playback.clear();
         playback.setDisable(true);
         diagram.setDisable(true);
-        Job.start(
-                bar,
-                1,
-                progress -> Schedulers.exact(snapshot),
-                result -> {
-                    if (snapshot != session.ledger.graph()) {
-                        view();
-                        return;
-                    }
-                    exact = result;
-                    choose("Exact", result);
-                },
-                this::draw);
+        Job.start(bar, 1, progress -> Schedulers.exact(snapshot), result -> {
+            if (snapshot != session.ledger.graph()) {
+                view();
+                return;
+            }
+            exact = result;
+            choose("Exact", result);
+        }, this::draw);
     }
 
     private String names(List<Integer> indices) {
@@ -134,22 +112,18 @@ final class Network {
         var states = new ArrayList<List<Integer>>();
         var order = depthFirst ? graph.dfs(focus, states::add) : graph.bfs(focus, states::add);
         if (!body.getChildren().contains(playback)) body.getChildren().add(1, playback);
-        playback.start(
-                order.size(),
-                frame -> {
-                    traversal = order.subList(0, frame + 1);
-                    route.setText(
-                            String.format(
-                                    "%s    /    current T%d%nVisited    %s%n%s    %s",
-                                    depthFirst ? "DFS" : "BFS",
-                                    graph.vertex(order.get(frame)).id(),
-                                    names(traversal),
-                                    depthFirst ? "Call path" : "Queue",
-                                    names(states.get(frame))));
-                    var plot = new Plot(550, 424);
-                    drawGraph(plot);
-                    diagram.getChildren().setAll(plot);
-                });
+        playback.start(order.size(), frame -> {
+            traversal = order.subList(0, frame + 1);
+            route.setText(String.format("%s    /    current T%d%nVisited    %s%n%s    %s",
+                    depthFirst ? "DFS" : "BFS",
+                    graph.vertex(order.get(frame)).id(),
+                    names(traversal),
+                    depthFirst ? "Call path" : "Queue",
+                    names(states.get(frame))));
+            var plot = new Plot(550, 424);
+            drawGraph(plot);
+            diagram.getChildren().setAll(plot);
+        });
     }
 
     private int drawGraph(Plot plot) {
@@ -158,26 +132,17 @@ final class Network {
             for (int j = 0; j < i; j++)
                 if (graph.adjacent(i, j)) {
                     edges++;
-                    plot.line(
-                            x(i),
-                            y(i),
-                            x(j),
-                            y(j),
-                            i == focus || j == focus ? AMBER : GRID.brighter());
+                    plot.line(x(i), y(i), x(j), y(j), i == focus || j == focus ? AMBER : GRID.brighter());
                 }
         for (int i = 0; i < graph.size(); i++) {
             int index = i;
             var t = graph.vertex(i);
             boolean chosen = (mask & (1 << i)) != 0;
-            var node =
-                    button(
-                            "T" + t.id(),
-                            "vertex",
-                            () -> {
-                                focus = index;
-                                traversal = List.of();
-                                draw();
-                            });
+            var node = button("T" + t.id(), "vertex", () -> {
+                focus = index;
+                traversal = List.of();
+                draw();
+            });
             node.setPrefSize(48, 48);
             node.setMinSize(48, 48);
             node.setMaxSize(48, 48);
@@ -193,8 +158,7 @@ final class Network {
             }
             if (t.risk() >= .5) plot.getChildren().add(new Circle(x(i) + 18, y(i) - 17, 5, AMBER));
             if (traversal.contains(i))
-                plot.block(
-                        "" + (1 + traversal.indexOf(i)),
+                plot.block("" + (1 + traversal.indexOf(i)),
                         x(i) * .77 + 63.25,
                         y(i) * .77 + 48.76,
                         22,
@@ -206,21 +170,17 @@ final class Network {
 
     private VBox inspector() {
         var selected = graph.vertex(focus);
-        var inspector =
-                panel(
-                        heading("T" + selected.id(), "Priority " + selected.priority()),
-                        label(selected.from() + "   →   " + selected.to(), "heading"),
-                        label(
-                                money(selected.cents()) + "    /    risk " + pct(selected.risk()),
-                                selected.risk() >= .5 ? "amber" : "mono"),
-                        label("SHARED ACCOUNTS", "eyebrow"));
+        var inspector = panel(heading("T" + selected.id(), "Priority " + selected.priority()),
+                label(selected.from() + "   →   " + selected.to(), "heading"),
+                label(money(selected.cents()) + "    /    risk " + pct(selected.risk()),
+                        selected.risk() >= .5 ? "amber" : "mono"),
+                label("SHARED ACCOUNTS", "eyebrow"));
         var locks = new FlowPane(10, 7);
         for (int i = 0; i < graph.size(); i++)
             if (graph.adjacent(i, focus)) {
                 var other = graph.vertex(i);
-                String shared =
-                        (other.touches(selected.from()) ? selected.from() : "")
-                                + (other.touches(selected.to()) ? " " + selected.to() : "");
+                String shared = (other.touches(selected.from()) ? selected.from() : "")
+                        + (other.touches(selected.to()) ? " " + selected.to() : "");
                 locks.getChildren().add(label("T" + other.id() + " · " + shared, "amber"));
             }
         if (locks.getChildren().isEmpty()) locks.getChildren().add(label("No conflicts", "muted"));
@@ -229,31 +189,18 @@ final class Network {
     }
 
     private VBox summary() {
-        var summary =
-                panel(
-                        heading(algorithm, "Score " + graph.weight(mask)),
-                        label("Selected   /   " + Integer.bitCount(mask), "cyan"),
-                        wrapped(Ui.ids(graph.batch(mask))),
-                        label(previous ? "Outside batch" : "Deferred", "muted"),
-                        wrapped(idsOutside()),
-                        label(
-                                "Greedy "
-                                        + greedy.objective()
-                                        + "   /   "
-                                        + greedy.conflicts()
-                                        + " clashes avoided",
-                                "muted"));
+        var summary = panel(heading(algorithm, "Score " + graph.weight(mask)),
+                label("Selected   /   " + Integer.bitCount(mask), "cyan"),
+                wrapped(Ui.ids(graph.batch(mask))),
+                label(previous ? "Outside batch" : "Deferred", "muted"),
+                wrapped(idsOutside()),
+                label("Greedy " + greedy.objective() + "   /   " + greedy.conflicts() + " clashes avoided",
+                        "muted"));
         if (exact != null)
-            summary.getChildren()
-                    .addAll(
-                            label(
-                                    "Exact "
-                                            + exact.objective()
-                                            + "   /   "
-                                            + exact.examined()
-                                            + " candidates",
-                                    "muted"),
-                            label("Greedy ratio " + pct(greedy.ratio(exact.objective())), "cyan"));
+            summary.getChildren().addAll(
+                    label("Exact " + exact.objective() + "   /   " + exact.examined() + " candidates",
+                            "muted"),
+                    label("Greedy ratio " + pct(greedy.ratio(exact.objective())), "cyan"));
         return summary;
     }
 
@@ -268,18 +215,11 @@ final class Network {
         diagram.getChildren().setAll(plot);
         var right = new VBox(16, route, inspector(), summary());
         right.setPrefWidth(340);
-        var left =
-                panel(
-                        heading(
-                                "Account locks",
-                                graph.size() + " transfers   /   " + edges + " edges"),
-                        diagram,
-                        row(
-                                label(
-                                        previous ? "● Completed" : "● Selected",
-                                        previous ? "violet" : "cyan"),
-                                label(previous ? "○ Outside batch" : "○ Deferred", "muted"),
-                                label("● Risk ≥ 50%   /   Incident edge", "amber")));
+        var left = panel(heading("Account locks", graph.size() + " transfers   /   " + edges + " edges"),
+                diagram,
+                row(label(previous ? "● Completed" : "● Selected", previous ? "violet" : "cyan"),
+                        label(previous ? "○ Outside batch" : "○ Deferred", "muted"),
+                        label("● Risk ≥ 50%   /   Incident edge", "amber")));
         left.setPrefWidth(610);
         route.setText("Select a transfer, then traverse its connected component.");
         body.getChildren().setAll(controls, columns(left, right));

@@ -14,7 +14,8 @@ import java.util.*;
 import java.util.function.IntConsumer;
 
 final class Circuits {
-    private Circuits() {}
+    private Circuits() {
+    }
 
     static Plot wires(Graph graph, Qaoa.Result q) {
         int n = graph.size();
@@ -44,7 +45,8 @@ final class Circuits {
     static Plot trace(List<Double> trace) {
         var plot = new Plot(280, 144);
         double low = trace.getFirst(), high = trace.getLast();
-        for (int i = 0; i <= 4; i++) plot.line(57, 12 + i * 26, 272, 12 + i * 26, GRID);
+        for (int i = 0; i <= 4; i++)
+            plot.line(57, 12 + i * 26, 272, 12 + i * 26, GRID);
         plot.text(String.format(Locale.ROOT, "%.1f", low), 24, 116, MUTED);
         if (high > low) plot.text(String.format(Locale.ROOT, "%.1f", high), 24, 12, MUTED);
         var curve = new Polyline();
@@ -63,26 +65,19 @@ final class Circuits {
     }
 
     static Plot distribution(Qaoa.Result result, int n, IntConsumer select) {
-        var top =
-                result.states().stream()
-                        .sorted(Comparator.comparingDouble(Qaoa.Basis::probability).reversed())
-                        .limit(8)
-                        .toList();
+        var top = result.states()
+                          .stream()
+                          .sorted(Comparator.comparingDouble(Qaoa.Basis::probability).reversed())
+                          .limit(8)
+                          .toList();
         var plot = new Plot(530, top.size() * 28 + 20);
         int index = 0;
         for (var state : top) {
             int y = 14 + 28 * index++;
             Color colour = state.feasible() ? CYAN : AMBER;
             plot.text(bits(state.mask(), n), 44, y, MUTED);
-            plot.getChildren()
-                    .addAll(
-                            rect(105, y - 5, 275, 10, GRID),
-                            rect(
-                                    105,
-                                    y - 5,
-                                    275 * state.probability() / top.getFirst().probability(),
-                                    10,
-                                    colour));
+            plot.getChildren().addAll(rect(105, y - 5, 275, 10, GRID),
+                    rect(105, y - 5, 275 * state.probability() / top.getFirst().probability(), 10, colour));
             plot.text(pct(state.probability()), 424, y, colour);
             plot.text(state.count() + "×", 500, y, MUTED);
             var target = rect(0, y - 13, 530, 26, Color.TRANSPARENT);
