@@ -110,6 +110,33 @@ public final class DesktopSmoke {
         expect("8 reviewed");
         press("Quantum Laboratory");
         expect("Circuit input");
+        fx(
+                () -> {
+                    select("qubits", 4);
+                    select("shots", 128);
+                    select("seed", 91);
+                });
+        press("Run QAOA");
+        expect("128 shots   /   seed 91");
+        fx(() -> select("shots", 512));
+        expect("Circuit input");
+        press("Run QAOA");
+        expect("512 shots   /   seed 91");
+        fx(() -> select("seed", 27));
+        expect("Circuit input");
+        press("Run QAOA");
+        expect("512 shots   /   seed 27");
+        fx(() -> select("qubits", 8));
+        expect("Circuit input");
+        press("Run QAOA");
+        expect("Settlement comparison");
+        var button = new AtomicReference<Button>();
+        fx(() -> button.set(find("Settle sampled batch")));
+        press("Command Centre", "Reset", "Process queue");
+        fx(() -> button.get().fire());
+        expect("8 reviewed");
+        press("Quantum Laboratory");
+        expect("Circuit input");
     }
 
     private static Stage window;
@@ -132,7 +159,7 @@ public final class DesktopSmoke {
     }
 
     private static void await(BooleanSupplier ready, String description) throws Exception {
-        for (int i = 0; i < 300; i++) {
+        for (int i = 0; i < 600; i++) {
             var check = new FutureTask<Boolean>(ready::getAsBoolean);
             Platform.runLater(check);
             if (check.get(10, TimeUnit.SECONDS)) return;
@@ -159,19 +186,67 @@ public final class DesktopSmoke {
                 text);
     }
 
+    private static void resize(int width, int height) throws Exception {
+        fx(
+                () -> {
+                    window.setWidth(width);
+                    window.setHeight(height);
+                });
+        await(
+                () -> scene.getWidth() == width && scene.getHeight() == height,
+                "window " + width + "×" + height);
+    }
+
+    private static void both(String name) throws Exception {
+        capture(name);
+        resize(1920, 1080);
+        capture(name + "-wide");
+        resize(1366, 768);
+    }
+
+    private static void checkLayout(String view) {
+        var scroll = (ScrollPane) scene.lookup(".scroll-pane");
+        if (scroll.getContent().getLayoutBounds().getWidth()
+                > scroll.getViewportBounds().getWidth() + 1)
+            throw new AssertionError(view + " scrolls horizontally");
+        var labels = new java.util.HashSet<>(scene.getRoot().lookupAll(".button"));
+        labels.addAll(scene.getRoot().lookupAll(".label"));
+        for (var node : labels) {
+            if (!(node instanceof Labeled text)
+                    || !text.isVisible()
+                    || text.getText() == null
+                    || text.getText().isBlank()) continue;
+            var bounds = node.localToScene(node.getBoundsInLocal());
+            if (bounds.getMinX() < -1 || bounds.getMaxX() > scene.getWidth() + 1)
+                throw new AssertionError(view + " overflow on " + text.getText());
+            if (text.getContentDisplay() != ContentDisplay.GRAPHIC_ONLY && text.isTextTruncated())
+                throw new AssertionError(view + " truncated " + text.getText());
+        }
+    }
+
+    private static void inspect(String bits) throws Exception {
+        fx(
+                () -> {
+                    var input = (TextField) scene.lookup(".text-field");
+                    input.setText(bits);
+                    find("Inspect").fire();
+                });
+    }
+
     private static void capture(String name) throws Exception {
         capture(name, () -> scene);
     }
 
     private static void capture(String name, java.util.function.Supplier<Scene> source)
             throws Exception {
-        Thread.sleep(900);
+        Thread.sleep(630);
         var file = Path.of("target", "screens", name + ".png");
         Files.createDirectories(file.getParent());
         var capture =
                 new FutureTask<BufferedImage>(
                         () -> {
                             var image = source.get().snapshot(null);
+                            if (source.get() == scene) checkLayout(name);
                             int w = (int) image.getWidth(), h = (int) image.getHeight();
                             int[] pixels = new int[w * h];
                             image.getPixelReader()
@@ -212,12 +287,22 @@ public final class DesktopSmoke {
                         window.setWidth(1366);
                         window.setHeight(768);
                     });
+            resize(1120, 720);
+            fx(
+                    () ->
+                            scene.getAccelerators()
+                                    .get(javafx.scene.input.KeyCombination.keyCombination("Ctrl+2"))
+                                    .run());
+            expect("Ready");
+            capture("compact");
+            press("Command Centre");
+            resize(1366, 768);
             manualTransfers();
             press("Review one");
             expect("1 reviewed");
             press("Reset", "Process queue");
             expect("1 flagged");
-            capture("command");
+            both("command");
             press(
                     "Structure Explorer",
                     "Insert",
@@ -238,7 +323,7 @@ public final class DesktopSmoke {
                     "Insert",
                     "In-order");
             press("Rewind", "Step", "Step");
-            capture("explorer");
+            both("explorer");
             press("Restore examples");
             expect("Ready");
             press("Network Visualiser", "T3", "BFS", "Rewind", "Step");
@@ -246,20 +331,29 @@ public final class DesktopSmoke {
             capture("traversal");
             press("Exact");
             expect("Score 31");
-            capture("network");
+            both("network");
             press("DFS", "Rewind", "Step");
             expect("Call path");
             press("Play", "Quantum Laboratory");
             experimentState();
             press("Run QAOA");
             expect("Settlement comparison");
-            press("Inspect");
-            capture("quantum");
+            expect("275 invalid of 512");
+            inspect("0");
+            expect("Enter 8 binary digits");
+            inspect("00000110");
+            expect("Invalid selection");
+            inspect("11000011");
+            expect("6 shots");
+            both("quantum");
+            fx(() -> ((ScrollPane) scene.lookup(".scroll-pane")).setVvalue(1));
+            capture("comparison");
+            fx(() -> ((ScrollPane) scene.lookup(".scroll-pane")).setVvalue(0));
             press("Circuit Playground", "Bell", "Sample 512");
             expect("512 shots");
             capture("bell");
             press("GHZ", "Execute", "Sample 512");
-            capture("playground");
+            both("playground");
             press(
                     "Interference",
                     "Reset circuit",
@@ -275,14 +369,14 @@ public final class DesktopSmoke {
             expect("1,024 shots");
             press("Bell", "CNOT", "Execute", "Settlement Optimisation");
             expect("Settlement comparison");
-            fx(
-                    () -> {
-                        window.setWidth(1920);
-                        window.setHeight(1080);
-                    });
-            capture("quantum-wide");
+
             press("Settle sampled batch", "Command Centre");
             expect("Batch 1 settled");
+            expect("4,441.34");
+            expect("5,558.66");
+            press("Network Visualiser", "Last batch");
+            expect("Score 31");
+            capture("completed");
             press("Benchmark Laboratory");
             fx(
                     () -> {
@@ -292,14 +386,14 @@ public final class DesktopSmoke {
             expect("Experiment matrix");
             press("Run benchmark");
             expect("Processing rate");
-            capture("benchmark");
+            both("benchmark");
             press("Timings");
             expect("Solver wall time");
             capture("timings");
             press("Index study");
             fx(() -> ((ComboBox<?>) scene.lookup("#statistic")).getSelectionModel().select(3));
             expect("16384");
-            capture("indices");
+            both("indices");
             press("Command Centre", "Reset");
             expect("8 synthetic transfers queued");
         } finally {
