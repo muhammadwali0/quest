@@ -53,6 +53,11 @@ public final class Quest extends Application {
                 "M1 6 H6 M12 6 H21 M1 16 H12 M18 16 H21 M6 3 H12 V9 H6 Z M12 13 H18 V19 H12 Z M15 6"
                         + " V13 M15 5 V7",
                 lab::view);
+        var benchmarks = new BenchmarkLab();
+        page(
+                "Benchmark Laboratory",
+                "M2 1 V20 H21 M6 16 V10 M12 16 V4 M18 16 V8",
+                benchmarks::view);
         var brand = row(logo(), label("QUEST", "brand"));
         brand.setPadding(new Insets(4, 8, 34, 8));
         var space = new Region();
