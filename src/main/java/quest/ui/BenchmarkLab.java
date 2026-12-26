@@ -7,144 +7,254 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
 import quest.benchmark.Benchmarks;
-import quest.benchmark.Benchmarks.Row;
+import quest.benchmark.Benchmarks.*;
 
 import java.util.*;
 
 final class BenchmarkLab {
     private final VBox body = new VBox(16);
     private final ComboBox<Integer> repeats = new ComboBox<>(), seed = new ComboBox<>();
+    private final ComboBox<String> statistic = new ComboBox<>();
     private List<Row> rows = List.of();
-    private boolean busy;
+    private List<Lookup> lookups = List.of();
     private int trials, runSeed;
+    private String page = "Overview";
 
     BenchmarkLab() {
         repeats.getItems().addAll(1, 3, 5, 7, 9, 15);
         repeats.setValue(5);
+        repeats.setAccessibleText("Measured runs");
         seed.getItems().addAll(27, 51, 91, 2026);
         seed.setValue(27);
+        seed.setAccessibleText("Base seed");
+        statistic.getItems().addAll("Median", "Minimum", "Maximum", "Standard deviation");
+        statistic.setValue("Median");
+        statistic.setId("statistic");
+        statistic.setAccessibleText("Timing statistic");
+        statistic.setOnAction(e -> view());
     }
 
     Node view() {
-        if (busy) return body;
         var bar =
                 row(
                         label("Measured runs", "muted"),
                         repeats,
-                        label("Seed", "muted"),
+                        label("Base seed", "muted"),
                         seed,
                         spring(),
                         label("2 warm-ups per operation", "muted"));
-        bar.getChildren()
-                .add(
-                        button(
-                                "Run benchmark",
-                                "primary",
-                                () -> {
-                                    busy = true;
-                                    trials = repeats.getValue();
-                                    runSeed = seed.getValue();
-                                    rows = List.of();
-                                    body.getChildren().setAll(bar);
-                                    Job.start(
-                                            bar,
-                                            4,
-                                            progress -> Benchmarks.run(trials, runSeed, progress),
-                                            data -> {
-                                                rows = data;
-                                                busy = false;
-                                                view();
-                                            },
-                                            () -> {
-                                                busy = false;
-                                                view();
-                                            });
-                                }));
+        bar.getChildren().add(button("Run benchmark", "primary", () -> run(bar)));
         body.getChildren().setAll(bar);
         if (rows.isEmpty()) {
+            var plan =
+                    panel(
+                            heading("Experiment matrix", "Local JVM wall time"),
+                            line("Requests", "Qubits", "Masks", "Vector payload"));
+            for (int q = 4; q <= 10; q += 2)
+                plan.getChildren()
+                        .add(line("" + (1 << q), "" + q, "" + (1 << q), (16L << q) + " bytes"));
             body.getChildren()
-                    .add(
+                    .addAll(
+                            plan,
                             panel(
-                                    heading("Experiment matrix", "Median wall time"),
+                                    heading("Independent lookup study", "Three consecutive seeds"),
                                     label(
-                                            "Each workload uses the same synthetic prefix for every"
-                                                + " scheduler.",
-                                            "muted"),
-                                    line("Requests", "Qubits", "Masks", "State bytes"),
-                                    line("16", "4", "16", "256"),
-                                    line("64", "6", "64", "1,024"),
-                                    line("256", "8", "256", "4,096"),
-                                    line("1,024", "10", "1,024", "16,384")));
-        } else {
-            var performance =
-                    panel(heading("Processing rate", "Requests / s"), new StackPane(rates()));
-            var quality =
-                    panel(heading("Approximation ratio", "Exact = 100%"), new StackPane(ratios()));
-            performance.setPrefWidth(480);
-            quality.setPrefWidth(480);
-            var structures =
-                    panel(
-                            heading(
-                                    "Lookup and FIFO",
-                                    "Median ns   /   seed "
-                                            + runSeed
-                                            + "   /   "
-                                            + trials
-                                            + " runs"),
-                            line(
-                                    "Requests",
-                                    "Hash lookup",
-                                    "AVL lookup",
-                                    "Array pair",
-                                    "Linked pair"));
-            var schedules =
-                    panel(
-                            heading("Optimisation", "Median µs   /   depth 2   /   512 shots"),
-                            line("Qubits", "Greedy", "Exact", "QAOA", "Vector bytes"));
-            for (var r : rows) {
-                structures
-                        .getChildren()
-                        .add(
-                                line(
-                                        "" + r.size(),
-                                        decimal(r.hashNs()),
-                                        decimal(r.avlNs()),
-                                        decimal(r.arrayNs()),
-                                        decimal(r.linkedNs())));
-                schedules
-                        .getChildren()
-                        .add(
-                                line(
-                                        "" + r.qubits(),
-                                        decimal(r.greedyNs() / 1e3),
-                                        decimal(r.exactNs() / 1e3),
-                                        decimal(r.qaoaNs() / 1e3),
-                                        "" + r.vectorBytes()));
-            }
-            body.getChildren().addAll(columns(performance, quality), structures, schedules);
+                                            "4,096 and 16,384 keys   /   hits and misses   /   50%"
+                                                + " and 80% hash load",
+                                            "mono"),
+                                    label(
+                                            "Only the small graph prefixes above enter the"
+                                                + " schedulers.",
+                                            "muted")));
+            return body;
         }
-        body.getChildren()
+        var tabs = row();
+        for (String name : List.of("Overview", "Timings", "Index study"))
+            tabs.getChildren()
+                    .add(
+                            button(
+                                    name,
+                                    name.equals(page) ? "primary" : "quiet",
+                                    () -> {
+                                        page = name;
+                                        view();
+                                    }));
+        tabs.getChildren()
                 .addAll(
+                        spring(),
                         label(
-                                "FIFO pair = enqueue + dequeue. Vector bytes count real and"
-                                    + " imaginary arrays only.",
-                                "muted"),
-                        label(
-                                "Local JVM timings include allocation and scheduling noise."
-                                    + " Processing counts all requests, including rejections.",
+                                "Results   /   seed " + runSeed + "   /   " + trials + " runs",
                                 "muted"));
+        if (!page.equals("Overview")) tabs.getChildren().add(statistic);
+        body.getChildren().add(tabs);
+        switch (page) {
+            case "Overview" -> overview();
+            case "Timings" -> timings();
+            default -> indices();
+        }
         return body;
     }
 
+    private void run(HBox bar) {
+        int count = repeats.getValue(), base = seed.getValue();
+        body.getChildren().setAll(bar);
+        Job.start(
+                bar,
+                12,
+                progress -> Benchmarks.report(count, base, progress),
+                report -> {
+                    trials = count;
+                    runSeed = base;
+                    rows = report.rows();
+                    lookups = report.lookups();
+                    page = "Overview";
+                    view();
+                },
+                this::view);
+    }
+
+    private void overview() {
+        var speed = panel(heading("Processing rate", "Requests / s"), new StackPane(rates()));
+        var quality =
+                panel(
+                        heading("Approximation ratio", "Greedy   /   mean QAOA"),
+                        new StackPane(ratios()));
+        var scores =
+                panel(
+                        heading(
+                                "Simulated QAOA",
+                                "Seeds "
+                                        + runSeed
+                                        + "–"
+                                        + (runSeed + 2)
+                                        + "   /   depth 2   /   512 shots each"),
+                        line(
+                                "Qubits",
+                                "Exact",
+                                "Mean",
+                                "Best",
+                                "Ratio",
+                                "Mean gap",
+                                "Feasible",
+                                "Opt. mass",
+                                "Valid runs"));
+        for (var r : rows) {
+            var q = r.quality();
+            scores.getChildren()
+                    .add(
+                            line(
+                                    "" + r.qubits(),
+                                    "" + q.optimum(),
+                                    decimal(q.mean()),
+                                    decimal(q.best()),
+                                    q.valid() == 0 ? "—" : pct(q.ratio()),
+                                    decimal(q.gap()),
+                                    pct(q.feasible()),
+                                    pct(q.optimalMass()),
+                                    q.valid() + " / 3"));
+        }
+        body.getChildren()
+                .addAll(
+                        columns(speed, quality),
+                        scores,
+                        wrapped(
+                                "Score statistics use runs with a feasible sample. Feasibility"
+                                    + " counts shots. Optimal mass sums exact probabilities over"
+                                    + " all optimal states, averaged across seeds."));
+    }
+
+    private String time(Stats stats, double units) {
+        double value =
+                switch (statistic.getValue()) {
+                    case "Minimum" -> stats.min();
+                    case "Maximum" -> stats.max();
+                    case "Standard deviation" -> stats.deviation();
+                    default -> stats.median();
+                };
+        return decimal(value / units);
+    }
+
+    private void timings() {
+        var structures =
+                panel(
+                        heading("Lookup, FIFO and ledger", "ns per operation or queue pair"),
+                        line(
+                                "Requests",
+                                "Hash hit",
+                                "AVL hit",
+                                "Array pair",
+                                "Linked pair",
+                                "Ledger"));
+        var schedules =
+                panel(
+                        heading("Solver wall time", "µs per solve   /   common graph excluded"),
+                        line("Qubits", "Greedy", "Exact", "QAOA", "Vector bytes"));
+        for (var r : rows) {
+            structures
+                    .getChildren()
+                    .add(
+                            line(
+                                    "" + r.size(),
+                                    time(r.hash(), 1),
+                                    time(r.avl(), 1),
+                                    time(r.array(), 1),
+                                    time(r.linked(), 1),
+                                    time(r.ledger(), 1)));
+            schedules
+                    .getChildren()
+                    .add(
+                            line(
+                                    "" + r.qubits(),
+                                    time(r.greedy(), 1e3),
+                                    time(r.exact(), 1e3),
+                                    time(r.qaoa(), 1e3),
+                                    "" + r.vectorBytes()));
+        }
+        body.getChildren()
+                .addAll(
+                        structures,
+                        schedules,
+                        wrapped(
+                                "QAOA includes cost construction and pools three seeds. Vector"
+                                    + " bytes estimate only amplitude payload. JVM memory use is"
+                                    + " unmeasured."));
+    }
+
+    private void indices() {
+        var study =
+                panel(
+                        heading(
+                                "Lookup latency",
+                                "ns per key   /   seeds " + runSeed + "–" + (runSeed + 2)),
+                        line("Keys", "Load", "Query", "Hash", "AVL"));
+        for (var r : lookups)
+            study.getChildren()
+                    .add(
+                            line(
+                                    "" + r.size(),
+                                    r.load() + "%",
+                                    r.hits() ? "Hit" : "Miss",
+                                    time(r.hash(), 1),
+                                    time(r.avl(), 1)));
+        body.getChildren()
+                .addAll(
+                        study,
+                        wrapped(
+                                "Both indices receive the same shuffled queries. Load applies to"
+                                    + " the hash table. Timings pool three seeds and exclude"
+                                    + " construction. JVM warm-up, allocation and OS scheduling"
+                                    + " affect the results."));
+    }
+
     private String decimal(double value) {
-        return String.format(Locale.ROOT, "%,.2f", value);
+        return Double.isFinite(value) ? String.format(Locale.ROOT, "%,.2f", value) : "—";
     }
 
     private HBox line(String... fields) {
         var box = row();
         for (String field : fields) {
             var value = label(field, "mono");
-            value.setPrefWidth(180);
+            value.setPrefWidth(880 / fields.length);
             HBox.setHgrow(value, Priority.ALWAYS);
             value.setMaxWidth(Double.MAX_VALUE);
             box.getChildren().add(value);

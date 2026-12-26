@@ -12,38 +12,111 @@ import java.util.concurrent.CancellationException;
 import java.util.function.*;
 
 public final class Benchmarks {
+    private static final int SEEDS = 3;
+
+    public record Stats(double median, double min, double max, double deviation) {
+        public static Stats of(List<Double> timings, int units) {
+            if (timings.isEmpty() || units <= 0)
+                throw new IllegalArgumentException("Missing observations or units");
+            double[] sorted = timings.stream().mapToDouble(t -> t / units).sorted().toArray();
+            int n = sorted.length;
+            double mean = Arrays.stream(sorted).average().orElseThrow();
+            double variance = 0;
+            for (double t : sorted) variance += (t - mean) * (t - mean);
+            return new Stats(
+                    (sorted[n / 2] + sorted[(n - 1) / 2]) / 2,
+                    sorted[0],
+                    sorted[n - 1],
+                    Math.sqrt(variance / n));
+        }
+    }
+
+    public record Quality(
+            int optimum, int valid, double mean, double best, double feasible, double optimalMass) {
+        public double ratio() {
+            return mean / optimum;
+        }
+
+        public double gap() {
+            return optimum - mean;
+        }
+    }
+
+    public record Lookup(int size, int load, boolean hits, Stats hash, Stats avl) {}
+
+    public record Report(List<Row> rows, List<Lookup> lookups) {}
+
     public record Row(
             int size,
-            double hashNs,
-            double avlNs,
-            double arrayNs,
-            double linkedNs,
-            double transfersPerSecond,
+            Stats hash,
+            Stats avl,
+            Stats array,
+            Stats linked,
+            Stats ledger,
             int qubits,
-            long greedyNs,
-            long exactNs,
-            long qaoaNs,
+            Stats greedy,
+            Stats exact,
+            Stats qaoa,
             double greedyRatio,
-            double qaoaRatio) {
+            Quality quality) {
         public long vectorBytes() {
             return 16L << qubits;
+        }
+
+        public double transfersPerSecond() {
+            return 1e9 / ledger.median;
+        }
+
+        public double hashNs() {
+            return hash.median;
+        }
+
+        public double avlNs() {
+            return avl.median;
+        }
+
+        public double arrayNs() {
+            return array.median;
+        }
+
+        public double linkedNs() {
+            return linked.median;
+        }
+
+        public long greedyNs() {
+            return (long) greedy.median;
+        }
+
+        public long exactNs() {
+            return (long) exact.median;
+        }
+
+        public long qaoaNs() {
+            return (long) qaoa.median;
+        }
+
+        public double qaoaRatio() {
+            return quality.ratio();
         }
     }
 
     private static volatile long checksum;
 
-    private static long median(int repeats, LongSupplier operation) {
-        long[] results = new long[repeats];
+    private static void time(int repeats, LongSupplier operation, List<Double> samples) {
         for (int i = -2; i < repeats; i++) {
             if (Thread.currentThread().isInterrupted()) throw new CancellationException();
             long start = System.nanoTime();
             long value = operation.getAsLong();
             long elapsed = System.nanoTime() - start;
             checksum = value;
-            if (i >= 0) results[i] = elapsed;
+            if (i >= 0) samples.add((double) elapsed);
         }
-        Arrays.sort(results);
-        return results[repeats / 2];
+    }
+
+    private static Stats measure(int repeats, int units, LongSupplier operation) {
+        var times = new ArrayList<Double>();
+        time(repeats, operation, times);
+        return Stats.of(times, units);
     }
 
     public static List<Row> run(int repeats, long seed, IntConsumer progress) {
@@ -69,73 +142,122 @@ public final class Benchmarks {
             tree.insert(keys[i]);
         }
         Collections.shuffle(Arrays.asList(keys), new Random(seed));
-        double hash =
-                median(
-                                repeats,
-                                () -> {
-                                    long sum = 0;
-                                    for (String key : keys) sum += table.get(key).length();
-                                    return sum;
-                                })
-                        / (double) size;
-        double avl =
-                median(
-                                repeats,
-                                () -> {
-                                    long sum = 0;
-                                    for (String key : keys) sum += tree.find(key).length();
-                                    return sum;
-                                })
-                        / (double) size;
-        double array =
-                median(
-                                repeats,
-                                () -> {
-                                    var queue = new ArrayDeque<Transfer>(size);
-                                    for (var t : workload) queue.addLast(t);
-                                    long sum = 0;
-                                    while (!queue.isEmpty()) sum += queue.removeFirst().id();
-                                    return sum;
-                                })
-                        / (double) size;
-        double linked =
-                median(
-                                repeats,
-                                () -> {
-                                    var queue = new Line<Transfer>();
-                                    for (var t : workload) queue.enqueue(t);
-                                    long sum = 0;
-                                    while (queue.size() > 0) sum += queue.dequeue().id();
-                                    return sum;
-                                })
-                        / (double) size;
-        long ledgerNs = median(repeats, () -> process(workload, model));
-        var graph = new Graph(workload.subList(0, q));
-        long greedy = median(repeats, () -> Schedulers.greedy(graph).objective());
-        long exact = median(repeats, () -> Schedulers.exact(graph).objective());
-        int optimum = Schedulers.exact(graph).objective();
-        var candidate = new int[1];
-        long quantum =
-                median(
+        var hash = measure(repeats, size, () -> search(keys, table::get));
+        var avl = measure(repeats, size, () -> search(keys, tree::find));
+        var array =
+                measure(
                         repeats,
+                        size,
                         () -> {
-                            var result = new Qaoa(graph).run(2, 512, seed, i -> {});
-                            candidate[0] = result.candidate().orElse(-1);
-                            return candidate[0];
+                            var queue = new ArrayDeque<Transfer>(size);
+                            for (var t : workload) queue.addLast(t);
+                            long sum = 0;
+                            while (!queue.isEmpty()) sum += queue.removeFirst().id();
+                            return sum;
                         });
+        var linked =
+                measure(
+                        repeats,
+                        size,
+                        () -> {
+                            var queue = new Line<Transfer>();
+                            for (var t : workload) queue.enqueue(t);
+                            long sum = 0;
+                            while (queue.size() > 0) sum += queue.dequeue().id();
+                            return sum;
+                        });
+        var ledger = measure(repeats, size, () -> process(workload, model));
+        var graph = new Graph(workload.subList(0, q));
+        var greedy = measure(repeats, 1, () -> Schedulers.greedy(graph).objective());
+        var exact = measure(repeats, 1, () -> Schedulers.exact(graph).objective());
+        int optimum = Schedulers.exact(graph).objective();
+        var times = new ArrayList<Double>();
+        var results = new Qaoa.Result[SEEDS];
+        for (int i = 0; i < SEEDS; i++) {
+            int index = i;
+            time(
+                    repeats,
+                    () -> {
+                        var result = new Qaoa(graph).run(2, 512, seed + index, step -> {});
+                        results[index] = result;
+                        return result.candidate().orElse(-1);
+                    },
+                    times);
+        }
         return new Row(
                 size,
                 hash,
                 avl,
                 array,
                 linked,
-                size * 1e9 / ledgerNs,
+                ledger,
                 q,
                 greedy,
                 exact,
-                quantum,
+                Stats.of(times, 1),
                 Schedulers.greedy(graph).ratio(optimum),
-                candidate[0] < 0 ? Double.NaN : graph.weight(candidate[0]) / (double) optimum);
+                quality(graph, optimum, results));
+    }
+
+    private static Quality quality(Graph graph, int optimum, Qaoa.Result[] results) {
+        var scores = new IntSummaryStatistics();
+        double feasible = 0, mass = 0;
+        for (var result : results) {
+            result.candidate().ifPresent(mask -> scores.accept(graph.weight(mask)));
+            feasible += result.feasibility();
+            mass += result.optimalMass(optimum);
+        }
+        int valid = (int) scores.getCount();
+        return new Quality(
+                optimum,
+                valid,
+                valid == 0 ? Double.NaN : scores.getAverage(),
+                valid == 0 ? Double.NaN : scores.getMax(),
+                feasible / results.length,
+                mass / results.length);
+    }
+
+    private static long search(String[] queries, Function<String, String> find) {
+        long found = 0;
+        for (String key : queries) if (find.apply(key) != null) found++;
+        return found;
+    }
+
+    private static Lookup lookup(int size, int load, boolean hits, int repeats, long seed) {
+        var hash = new ArrayList<Double>();
+        var avl = new ArrayList<Double>();
+        for (int i = 0; i < SEEDS; i++) {
+            var random = new Random(seed + i);
+            var table = new Index<String>(100 * size / load);
+            var tree = new Avl<String>();
+            var keys = new String[size];
+            for (int k = 0; k < size; k++) {
+                String key = Long.toHexString(random.nextLong()) + "/" + (2 * k);
+                String miss = Long.toHexString(random.nextLong()) + "/" + (2 * k + 1);
+                table.put(key, key);
+                tree.insert(key);
+                keys[k] = hits ? new String(key) : miss;
+            }
+            Collections.shuffle(Arrays.asList(keys), random);
+            long expected = hits ? size : 0;
+            if (search(keys, table::get) != expected || search(keys, tree::find) != expected)
+                throw new IllegalStateException("Unexpected lookup count");
+            time(repeats, () -> search(keys, table::get), hash);
+            time(repeats, () -> search(keys, tree::find), avl);
+        }
+        return new Lookup(size, load, hits, Stats.of(hash, size), Stats.of(avl, size));
+    }
+
+    public static Report report(int repeats, long seed, IntConsumer progress) {
+        var rows = run(repeats, seed, progress);
+        var lookups = new ArrayList<Lookup>();
+        for (int size : new int[] {4096, 16384})
+            for (int load : new int[] {50, 80})
+                for (boolean hits : new boolean[] {true, false}) {
+                    lookups.add(lookup(size, load, hits, repeats, seed));
+                    progress.accept(rows.size() + lookups.size());
+                }
+        return new Report(rows, List.copyOf(lookups));
     }
 
     private static long process(List<Transfer> workload, RiskModel model) {
@@ -155,6 +277,8 @@ public final class Benchmarks {
     }
 
     public static void main(String[] args) {
-        run(5, 27, i -> {}).forEach(System.out::println);
+        var data = report(5, 27, i -> {});
+        data.rows.forEach(System.out::println);
+        data.lookups.forEach(System.out::println);
     }
 }
