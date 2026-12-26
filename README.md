@@ -21,6 +21,9 @@ all 256 masks, including configurations that cannot settle.
 
 ## Run
 
+For Linux x86-64, the [release archive](https://github.com/muhammadwali0/quest/releases/latest)
+includes a Java 27 runtime. Follow the [launch instructions](docs/release.md).
+
 Building or running from source requires **JDK 27** and Maven 3.9 or later.
 Maven must itself run on Java 27. Set JAVA_HOME and PATH accordingly.
 The build enforces the version, selects the matching JDK toolchain and
@@ -87,6 +90,7 @@ java -cp target/classes quest.benchmark.Benchmarks
 - [Source guide and statistical model](docs/codebase-guide.md)
 - [Demonstration](docs/demonstration.md)
 - [Contribution guidelines](CONTRIBUTING.md)
+- [Release guide](docs/release.md) and [changelog](CHANGELOG.md)
 
 ## Limits and licensing
 

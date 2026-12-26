@@ -12,3 +12,7 @@ preserve ledger invariants and document changes to mathematical conventions.
 Keep computation independent of JavaFX. Open a pull request describing the
 reason, measured impact and verification. Inspect the diff, wait for checks
 and merge with a merge commit. Delete the merged branch.
+
+For graphical changes, run [DesktopSmoke](docs/codebase-guide.md#reproduction-and-maintenance)
+and inspect all affected views at laptop and desktop sizes. Use
+[the release guide](docs/release.md) for packaging checks.
