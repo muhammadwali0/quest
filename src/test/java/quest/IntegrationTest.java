@@ -25,7 +25,7 @@ class IntegrationTest {
             while (snapshot.size() > 0) {
                 var batch = ledger.settle(snapshot, Schedulers.greedy(snapshot).mask());
                 Set<String> locked = new HashSet<>();
-                for (var t : batch) {
+                for (var t : batch.settled()) {
                     assertTrue(settled.add(t.id()));
                     assertTrue(locked.add(t.from()));
                     assertTrue(locked.add(t.to()));
@@ -42,6 +42,9 @@ class IntegrationTest {
         }
         var history = ledger.history();
         assertEquals(1000, history.size());
+        assertEquals(history.reversed().subList(0, 12), ledger.recentHistory(12));
+        assertTrue(ledger.recentHistory(0).isEmpty());
+        assertEquals(1000, ledger.recentHistory(2000).size());
         for (int i = 0; i < history.size(); i++) {
             var t = history.get(i);
             assertEquals(i + 1, t.id());

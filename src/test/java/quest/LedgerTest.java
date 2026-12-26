@@ -63,7 +63,8 @@ class LedgerTest {
         assertTrue(ledger.history().isEmpty());
         assertEquals(100, ledger.balance("A"));
         var batch = ledger.settle(graph, 5);
-        assertEquals(2, batch.size());
+        assertEquals(2, batch.settled().size());
+        assertEquals("Insufficient balance", batch.rejected().getFirst().reason());
         assertEquals(10, ledger.balance("A"));
         assertEquals(190, ledger.balance("B"));
         assertEquals(140, ledger.balance("C"));
