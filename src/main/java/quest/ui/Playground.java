@@ -110,29 +110,22 @@ final class Playground {
         sample.setDisable(state == null);
         hint(sample, "Accumulate 512 new shots from the prepared state");
         status.setText(state == null ? "Edits pending. Execute to update the state." : "");
-        var actions = row(button("Execute", "primary", this::execute),
-                sample,
-                undo,
-                button("Reset circuit",
-                        "quiet",
-                        () -> {
-                            circuit.reset();
-                            execute();
-                        }),
-                spring(),
-                status);
+        var reset = button("Reset circuit", "quiet", () -> {
+            circuit.reset();
+            execute();
+        });
+        hint(reset, "Clear the gates and prepare the selected input bits again");
+        var actions = row(button("Execute", "primary", this::execute), sample, undo, reset, spring(), status);
         body.getChildren().setAll(setup, panel(edit, wires().frame(), actions));
         body.getChildren().add(label("Click an input bit to flip it. Gates run left to right. q0 is the"
                         + " rightmost bit. Sampling repeats preparation without"
                         + " collapse.",
                 "muted"));
-        if (state != null)
-            body.getChildren().add(panel(heading("State vector",
-                                                 String.format(Locale.ROOT,
-                                                         "Σ |α|²  %.9f    /    %,d shots",
-                                                         state.normSquared(),
-                                                         shots)),
-                    histogram().frame()));
+        if (state != null) {
+            String summary = String.format(Locale.ROOT, "Σ |α|²  %.9f    /    %,d shots",
+                    state.normSquared(), shots);
+            body.getChildren().add(panel(heading("State vector", summary), histogram().frame()));
+        }
     }
 
     private int y(int q) {

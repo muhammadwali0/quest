@@ -89,6 +89,22 @@ public final class DesktopSmoke {
         expect("Circuit input");
         fx(
                 () -> {
+                    // A value event may still be pending when the run replaces its controls.
+                    ComboBox<?> depth = (ComboBox<?>) scene.lookup("#depth");
+                    find("Run QAOA").fire();
+                    depth.getSelectionModel().select(2);
+                });
+        capture("changed-input");
+        fx(
+                () -> {
+                    if (scene.lookup("#mapping") == null
+                            || find("Settle sampled batch") != null
+                            || find("Run QAOA") == null)
+                        throw new AssertionError("Obsolete worker published its result");
+                    select("depth", 2);
+                });
+        fx(
+                () -> {
                     select("qubits", 8);
                     find("Run QAOA").fire();
                     find("Command Centre").fire();

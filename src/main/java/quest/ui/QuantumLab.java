@@ -10,7 +10,6 @@ import quest.optimisation.*;
 import quest.quantum.*;
 
 import java.util.*;
-import java.util.function.*;
 
 final class QuantumLab {
     private final Playground playground = new Playground();
@@ -30,14 +29,14 @@ final class QuantumLab {
         page();
     }
 
-    private record
-            Comparison(Schedulers.Result greedy, Schedulers.Result exact, Qaoa.Result quantum, int seed) {}
+    private record Comparison(
+            Schedulers.Result greedy, Schedulers.Result exact, Qaoa.Result quantum, int seed) {}
 
     private final VBox body = new VBox(15);
     private final Session session;
     private final ComboBox<Integer> size = new ComboBox<>();
-    private final ComboBox<Integer> depth = numbers("depth", 2, 1, 2, 3, 4),
-                                    shots = numbers("shots", 512, 128, 512, 2048, 8192);
+    private final ComboBox<Integer> depth = numbers("depth", 2, 1, 2, 3, 4);
+    private final ComboBox<Integer> shots = numbers("shots", 512, 128, 512, 2048, 8192);
     private final ComboBox<Integer> seed = numbers("seed", 27, 27, 51, 91, 2026);
     private Graph snapshot, problem;
     private Comparison result;
@@ -56,6 +55,7 @@ final class QuantumLab {
             input.valueProperty().addListener((obs, old, value) -> {
                 if (!updating && value != null) {
                     result = null;
+                    if (body.getScene() != null) Job.cancel();
                     view();
                 }
             });
@@ -126,13 +126,11 @@ final class QuantumLab {
         body.getChildren().setAll(controls);
         Job.start(controls,
                 Qaoa.TRIALS,
-                progress
-                -> new Comparison(Schedulers.greedy(input),
+                progress -> new Comparison(Schedulers.greedy(input),
                         Schedulers.exact(input),
                         new Qaoa(input).run(p, count, randomSeed, progress),
                         randomSeed),
-                comparison
-                -> {
+                comparison -> {
                     result = comparison;
                     inspected = result.quantum.candidate().orElse(0);
                     view();
@@ -148,16 +146,11 @@ final class QuantumLab {
 
         var e = result.exact;
         int n = problem.size();
-        var circuit = panel(heading("Executed circuit",
-                                    String.format("n %d   /   p %d   /   %d shots   /   seed %d",
-                                            n,
-                                            q.layers().size(),
-                                            q.shots(),
-                                            result.seed)),
+        var settings = String.format(Locale.ROOT, "n %d   /   p %d   /   %d shots   /   seed %d",
+                n, q.layers().size(), q.shots(), result.seed);
+        var circuit = panel(heading("Executed circuit", settings),
                 Circuits.wires(problem, q).frame(),
-                label("H   Hadamard      C   diagonal cost      RX   mixer      M  "
-                                + " readout",
-                        "muted"));
+                label("H   Hadamard      C   diagonal cost      RX   mixer      M   readout", "muted"));
         circuit.setPrefWidth(600);
         var search =
                 panel(heading("Best expectation", String.format(Locale.ROOT, "%.3f", q.trace().getLast())),

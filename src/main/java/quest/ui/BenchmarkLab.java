@@ -13,8 +13,8 @@ import java.util.*;
 
 final class BenchmarkLab {
     private final VBox body = new VBox(16);
-    private final ComboBox<Integer> repeats = numbers("Measured runs", 5, 1, 3, 5, 7, 9, 15),
-                                    seed = numbers("Base seed", 27, 27, 51, 91, 2026);
+    private final ComboBox<Integer> repeats = numbers("Measured runs", 5, 1, 3, 5, 7, 9, 15);
+    private final ComboBox<Integer> seed = numbers("Base seed", 27, 27, 51, 91, 2026);
     private final ComboBox<String> statistic = new ComboBox<>();
     private List<Row> rows = List.of();
     private List<Lookup> lookups = List.of();
@@ -43,14 +43,10 @@ final class BenchmarkLab {
                     line("Requests", "Qubits", "Masks", "Vector payload"));
             for (int q = 4; q <= 10; q += 2)
                 plan.getChildren().add(line("" + (1 << q), "" + q, "" + (1 << q), (16L << q) + " bytes"));
-            body.getChildren().addAll(plan,
-                    panel(heading("Independent lookup study", "Three consecutive seeds"),
-                            label("4,096 and 16,384 keys   /   hits and misses   /   50%"
-                                            + " and 80% hash load",
-                                    "mono"),
-                            label("Only the small graph prefixes above enter the"
-                                            + " schedulers.",
-                                    "muted")));
+            var study = panel(heading("Independent lookup study", "Three consecutive seeds"),
+                    label("4,096 and 16,384 keys   /   hits and misses   /   50% and 80% hash load", "mono"),
+                    label("Only the small graph prefixes above enter the schedulers.", "muted"));
+            body.getChildren().addAll(plan, study);
             return body;
         }
         var tabs = tabs(page, i -> {
