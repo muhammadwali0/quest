@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
@@ -297,7 +298,8 @@ public final class DesktopSmoke {
             app.init();
             fx(
                     () -> {
-                        window = new Stage();
+                        // Check the same content dimensions regardless of native title bar size.
+                        window = new Stage(StageStyle.UNDECORATED);
                         app.start(window);
                         scene = window.getScene();
                         window.setWidth(1366);

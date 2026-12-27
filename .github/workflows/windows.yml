@@ -1,0 +1,105 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    paths:
+      - .github/workflows/windows.yml
+      - assets/quest.png
+      - pom.xml
+      - src/test/java/quest/ui/DesktopSmoke.java
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+      - run: mvn -B -ntp clean verify
+      - name: Exercise the five JavaFX views on Windows
+        run: |
+          $fx = foreach ($module in 'base', 'graphics', 'controls') {
+            "$HOME\.m2\repository\org\openjfx\javafx-$module\27.0.1\javafx-$module-27.0.1-win.jar"
+          }
+          java --module-path ($fx -join ';') --add-modules javafx.controls `
+            --enable-native-access=javafx.graphics `
+            -cp 'target\classes;target\test-classes' quest.ui.DesktopSmoke
+      - name: Build the per-user x64 installer
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $jar = Get-Item target\quest-*.jar
+          if ($jar.BaseName -notmatch '^quest-(\d+\.\d+\.\d+)$') { throw 'Unexpected jar version' }
+          $version = $Matches[1]
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw 'Tag and jar version differ'
+          }
+          $url = 'https://download2.gluonhq.com/openjfx/27.0.1/openjfx-27.0.1_windows-x64_bin-jmods.zip'
+          curl.exe --fail --location --retry 3 --output target\javafx.zip $url
+          $digest = '5c2a69a7ab42da347b0e8bb244a819e94af75d9f21ae4d129695a3ebc81e3979'
+          if ((Get-FileHash target\javafx.zip).Hash -ne $digest) { throw 'JavaFX digest mismatch' }
+          Expand-Archive target\javafx.zip target
+          magick assets\quest.png -define icon:auto-resize=256,128,64,48,32,16 target\quest.ico
+          New-Item -ItemType Directory target\input, target\dist
+          Copy-Item $jar.FullName target\input
+          jpackage --type exe --name QUEST --app-version $version --vendor QUEST `
+            --input target\input --dest target\dist --main-jar $jar.Name --main-class quest.ui.Quest `
+            --module-path "target\javafx-jmods-27.0.1;$env:JAVA_HOME\jmods" --add-modules javafx.controls `
+            --java-options '--add-modules=javafx.controls' --java-options '--enable-native-access=javafx.graphics' `
+            --icon target\quest.ico --win-menu --win-menu-group QUEST --win-per-user-install `
+            --win-upgrade-uuid 116434c4-6169-4c7d-9116-21d5e36c828f
+          Rename-Item "target\dist\QUEST-$version.exe" "QUEST-$version-windows-x64.exe"
+      - name: Install, launch with the bundled JVM and uninstall
+        run: |
+          $exe = Get-Item target\dist\*.exe
+          $install = Start-Process $exe.FullName -ArgumentList '/qn','/norestart' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installation failed ($($install.ExitCode))" }
+          $root = "$env:LOCALAPPDATA\QUEST"
+          $jar = Get-Item target\input\*.jar
+          if ((Get-FileHash "$root\app\$($jar.Name)").Hash -ne (Get-FileHash $jar.FullName).Hash) {
+            throw 'Installed jar differs from the verified jar'
+          }
+          $app = Start-Process "$root\QUEST.exe" -PassThru
+          try {
+            for ($i = 0; $i -lt 45; $i++) {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw 'QUEST exited during startup' }
+              if ($app.MainWindowTitle -eq 'QUEST  /  Settlement engine') { break }
+            }
+            if ($i -eq 45) { throw 'QUEST window did not open' }
+            if ($app.Modules.FileName -notcontains "$root\runtime\bin\server\jvm.dll") {
+              throw 'Bundled JVM was not loaded'
+            }
+            Write-Host 'QUEST window opened with the packaged runtime'
+          } finally {
+            if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+          }
+          $remove = Start-Process $exe.FullName -ArgumentList 'uninstall' -Wait -PassThru
+          if ($remove.ExitCode -ne 0 -or (Test-Path "$root\QUEST.exe")) { throw 'Uninstall failed' }
+          $sha = (Get-FileHash $exe.FullName).Hash.ToLowerInvariant()
+          "$sha  $($exe.Name)" | Set-Content "$($exe.FullName).sha256" -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: target/dist/QUEST-*-windows-x64.exe*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-desktop
+          path: target/screens/*.png
+          if-no-files-found: ignore
+          retention-days: 1
