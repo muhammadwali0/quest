@@ -69,21 +69,29 @@ jobs:
           if ((Get-FileHash "$root\app\$($jar.Name)").Hash -ne (Get-FileHash $jar.FullName).Hash) {
             throw 'Installed jar differs from the verified jar'
           }
-          $app = Start-Process "$root\QUEST.exe" -PassThru
+          $path = "$root\QUEST.exe"
+          $launcher = Start-Process $path -PassThru
           try {
+            # jpackage can relaunch itself. Inspect the process that owns the window.
             for ($i = 0; $i -lt 45; $i++) {
               Start-Sleep -Seconds 1
-              $app.Refresh()
-              if ($app.HasExited) { throw 'QUEST exited during startup' }
-              if ($app.MainWindowTitle -eq 'QUEST  /  Settlement engine') { break }
+              $instances = Get-Process -Name QUEST -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $path }
+              $window = $instances | Where-Object MainWindowTitle -eq 'QUEST  /  Settlement engine' |
+                Select-Object -First 1
+              if ($window) { break }
             }
-            if ($i -eq 45) { throw 'QUEST window did not open' }
-            if ($app.Modules.FileName -notcontains "$root\runtime\bin\server\jvm.dll") {
+            $instances | Format-Table Id, MainWindowTitle, Responding
+            if (!$window) { throw 'QUEST window did not open' }
+            if ($window.Modules.FileName -notcontains "$root\runtime\bin\server\jvm.dll") {
               throw 'Bundled JVM was not loaded'
             }
             Write-Host 'QUEST window opened with the packaged runtime'
+            if (!$window.CloseMainWindow() -or !$window.WaitForExit(15000)) {
+              throw 'QUEST did not shut down cleanly'
+            }
           } finally {
-            if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+            if (!$launcher.WaitForExit(5000)) { $launcher.Kill($true) }
           }
           $remove = Start-Process $exe.FullName -ArgumentList 'uninstall' -Wait -PassThru
           if ($remove.ExitCode -ne 0 -or (Test-Path "$root\QUEST.exe")) { throw 'Uninstall failed' }
