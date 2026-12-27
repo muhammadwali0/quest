@@ -1,6 +1,7 @@
 # Five-minute demonstration
 
-Use JDK 27. Run `mvn javafx:run` or launch the Linux application image.
+Launch QUEST from the Windows Start menu or the Linux application image.
+For a source build, use JDK 27 and run `mvn javafx:run`.
 Select **Reset** in Command Centre to start again. Leave all seeds and
 experiment controls at their defaults. Times vary by machine. Ctrl+1
 through Ctrl+5 switch between the five views in navigation order.

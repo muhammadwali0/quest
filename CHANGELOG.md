@@ -2,6 +2,15 @@
 
 ## 1.1.0 — 26 December 2026
 
+### Windows distribution — 27 December 2026
+
+- Added a per-user Windows x64 installer and SHA-256 file to the existing
+  release. The installer bundles Java 27 and JavaFX. Application sources
+  and the original release tag are unchanged.
+- Verified installation, the running application window, the bundled JVM
+  and uninstallation on Windows Server 2025. The desktop smoke test uses
+  an undecorated stage to compare scene sizes across platforms.
+
 ### Added
 
 - Circuit Playground with editable basis inputs, six gates, four presets,
