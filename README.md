@@ -33,8 +33,10 @@ all 256 masks, including configurations that cannot settle.
 
 ## Run
 
-For Linux x86-64, the [release archive](https://github.com/muhammadwali0/quest/releases/latest)
-includes a Java 27 runtime. Follow the [launch instructions](docs/release.md).
+Download the [Windows x64 installer](https://github.com/muhammadwali0/quest/releases/download/v1.1.0/QUEST-1.1.0-windows-x64.exe)
+or the [Linux x86-64 archive](https://github.com/muhammadwali0/quest/releases/download/v1.1.0/QUEST-1.1.0-linux-x64.tar.gz).
+Both include Java 27 and JavaFX. The packages are unsigned. See the
+[release guide](docs/release.md) for checksums and launch instructions.
 
 Building or running from source requires **JDK 27** and Maven 3.9 or later.
 Maven must itself run on Java 27. Set JAVA_HOME and PATH accordingly.
@@ -118,6 +120,7 @@ state vector supports up to 16 qubits. QAOA uses
 at most 10 qubits, four layers and 8,192 shots. Of the included solvers,
 only enumeration certifies optimality. Simulation runs on a classical
 processor. The synthetic classifier has no demonstrated real-world
-fraud-detection reliability. Desktop verification covers Linux x86-64.
+fraud-detection reliability. Desktop checks cover Linux x86-64 and a
+Windows Server 2025 x64 runner.
 
 No software licence has been selected for QUEST.

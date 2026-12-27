@@ -1,15 +1,45 @@
 # Release guide
 
+## Windows x64 installer
+
+Download [QUEST-1.1.0-windows-x64.exe](https://github.com/muhammadwali0/quest/releases/download/v1.1.0/QUEST-1.1.0-windows-x64.exe)
+and its [SHA-256 file](https://github.com/muhammadwali0/quest/releases/download/v1.1.0/QUEST-1.1.0-windows-x64.exe.sha256)
+into one directory. In PowerShell, check the download before launching it.
+
+```powershell
+$file = 'QUEST-1.1.0-windows-x64.exe'
+$expected = (Get-Content "$file.sha256" -Raw).Split(' ')[0]
+if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) {
+    throw 'Installer checksum mismatch'
+}
+Start-Process ".\$file" -Wait
+```
+
+Open **QUEST** from the Start menu. Setup installs for the current user
+under `%LOCALAPPDATA%\QUEST`, including Java 27 and JavaFX. No separate
+JDK or Maven installation is needed. Use Windows Settings to uninstall
+QUEST. The installer is unsigned. The checksum verifies file integrity
+and does not establish publisher identity.
+
+The [Windows workflow](../.github/workflows/windows.yml) runs on Windows
+Server 2025 x64. It checks Maven tests and all five JavaFX views, verifies
+the JavaFX module archive, converts the project icon and builds the
+installer with jpackage and WiX. It installs the generated executable,
+compares the installed jar with the tested jar, checks the window title
+and the loaded JVM path, then uninstalls QUEST. The tested installer and
+checksum are available in the `windows-x64` workflow artifact for seven
+days. Consumer desktop editions were not tested separately.
+
 ## Linux application image
 
-The release archive targets Linux x86-64. The bundled Java 27 runtime
+The tar archive targets Linux x86-64. The bundled Java 27 runtime
 removes the need for a separate JDK installation to launch this image.
 Use an up-to-date glibc desktop with GTK 3, fonts and X11 or XWayland.
 The workflow tests the launcher on Ubuntu. The extracted image is also
 checked on Arch Linux. Compatibility with every libc or desktop environment
 is unverified. Use the source build when native libraries differ.
 
-Download both files from the same [release](https://github.com/muhammadwali0/quest/releases/latest)
+Download the tar archive and its SHA-256 file from the same [release](https://github.com/muhammadwali0/quest/releases/latest)
 and run the following in a fresh directory.
 
 ```sh
@@ -23,7 +53,7 @@ under `lib/runtime/legal`. QUEST has no selected software licence.
 The checksum detects an incomplete or changed download. The release
 archive is unsigned.
 
-## Tag workflow
+## Linux tag workflow
 
 The [Linux release workflow](../.github/workflows/release.yml) rehearses
 the build on pull requests that modify its definition or the Maven project
@@ -42,10 +72,10 @@ with the numeric version of the newly built jar.
    Pull requests cannot publish a release through this workflow.
 4. Download the draft assets to an empty directory. Repeat the checksum
    and launch checks above. Inspect the five views and the demonstration
-   on the extracted application. Publish the verified draft with final
-   release notes.
+   on the extracted application. Check the Windows build before publishing
+   the draft, as described in the maintainer checklist.
 
-## Manual rebuild and fallback
+## Manual Linux rebuild and fallback
 
 Install JDK 27 and Maven, check `mvn -v` and set JAVA_HOME to the JDK.
 Obtain the [JavaFX 27.0.1 Linux x64 JMOD archive](https://download2.gluonhq.com/openjfx/27.0.1/openjfx-27.0.1_linux-x64_bin-jmods.zip).
@@ -76,7 +106,7 @@ does not promise byte-for-byte reproducibility.
 
 1. Update the Maven and interface versions, changelog, technical notes
    and screenshots. Inspect the release pull request and check the
-   verification and image jobs before merging.
+   verification and packaging jobs before merging.
 2. On clean, synchronised main run Maven verification and
    [the desktop test](codebase-guide.md#reproduction-and-maintenance).
    Check the push workflow against the same commit. Build and test the
@@ -87,19 +117,35 @@ does not promise byte-for-byte reproducibility.
 git tag -a v1.1.0 -m 'QUEST 1.1.0'
 git push origin refs/tags/v1.1.0
 gh run list --workflow release.yml --event push
+gh run list --workflow windows.yml --event push
 ```
 
-4. After the tag workflow succeeds, download the draft assets. Check
+4. After the Linux workflow succeeds, download the draft assets. Check
    the archive and exercise the packaged application.
 
 ```sh
 check=$(mktemp -d)
-gh release download v1.1.0 --dir "$check"
+gh release download v1.1.0 --pattern '*-linux-x64.tar.gz*' --dir "$check"
 (cd "$check" && sha256sum -c QUEST-1.1.0-linux-x64.tar.gz.sha256 &&
   tar -xzf QUEST-1.1.0-linux-x64.tar.gz && ./QUEST/bin/QUEST)
 ```
 
-5. Prepare the notes in a local file. Once the checks pass, publish the
+5. Confirm the successful Windows run belongs to the release commit.
+   Set `run_id` to the Windows run ID from step 3. For a packaging change after tagging,
+   confirm the production inputs match the tag and use the successful
+   Windows run for that change. The workflow also supports manual dispatch
+   on a branch containing the packaging workflow. Check the desktop
+   captures and installer log before uploading the two files.
+
+```sh
+revision=$(gh run view "$run_id" --json headSha --jq .headSha)
+git diff --exit-code v1.1.0 "$revision" -- pom.xml src/main assets/quest.png
+gh run download "$run_id" --name windows-x64 --dir "$check"
+(cd "$check" && sha256sum -c QUEST-1.1.0-windows-x64.exe.sha256)
+gh release upload v1.1.0 "$check"/QUEST-1.1.0-windows-x64.exe*
+```
+
+6. Prepare the notes in a local file. Once the checks pass, publish the
    draft and compare the reported asset digests with the local files.
 
 ```sh

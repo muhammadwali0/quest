@@ -264,8 +264,10 @@ three-seed metrics. DesktopSmoke is a separate executable that exercises
 all five pages, checks label bounds, captures PNG files under
 `target/screens` and exits.
 
-On Linux x86-64 after Maven verification, use an undecorated virtual
-display so the desktop test can request precise scene sizes. Prefix the
+The test uses an undecorated stage to exclude native borders from the
+scene dimensions. The application uses the standard desktop window.
+See the [Windows workflow](../.github/workflows/windows.yml) for the
+PowerShell invocation. On Linux with a virtual display, prefix the
 Java command below with `xvfb-run -a -s '-screen 0 2048x1200x24'`.
 
 ```bash
